@@ -1,6 +1,7 @@
 const KEYS = {
   LOGS: 'macrovivo_logs_v1',
   WATER: 'macrovivo_water_v1',
+  PANTRY: 'macrovivo_pantry_v1',
   CUSTOM_FOODS: 'macrovivo_custom_foods_v1',
   GOALS: 'macrovivo_goals_v1',
   THEME: 'macrovivo_theme_v1'
@@ -135,6 +136,14 @@ export function saveAllWater(waterMap) {
   safeWrite(KEYS.WATER, waterMap);
 }
 
+export function loadPantry() {
+  return safeRead(KEYS.PANTRY, []);
+}
+
+export function savePantry(items) {
+  safeWrite(KEYS.PANTRY, Array.isArray(items) ? items : []);
+}
+
 export function loadCustomFoods() {
   return safeRead(KEYS.CUSTOM_FOODS, []);
 }
@@ -171,10 +180,11 @@ export function saveTheme(theme) {
 export function exportBackupData() {
   return JSON.stringify({
     app: 'MacroVivo',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     logs: loadAllLogs(),
     water: loadAllWater(),
+    pantry: loadPantry(),
     customFoods: loadCustomFoods(),
     goals: loadGoals()
   }, null, 2);
@@ -187,6 +197,7 @@ export function importBackupData(jsonText) {
   }
   if (parsed.logs && typeof parsed.logs === 'object') saveAllLogs(parsed.logs);
   if (parsed.water && typeof parsed.water === 'object') saveAllWater(parsed.water);
+  if (Array.isArray(parsed.pantry)) savePantry(parsed.pantry);
   if (Array.isArray(parsed.customFoods)) saveCustomFoods(parsed.customFoods);
   if (parsed.goals && typeof parsed.goals === 'object') saveGoals({ ...DEFAULT_GOALS, ...parsed.goals });
   return true;

@@ -20,6 +20,8 @@ import {
   saveAllLogs,
   loadAllWater,
   saveAllWater,
+  loadPantry,
+  savePantry,
   loadCustomFoods,
   saveCustomFoods,
   loadGoals,
@@ -37,6 +39,12 @@ import {
   COMPARE_PRESETS,
   MACRO_SPLITS
 } from './presets.js';
+import {
+  PANTRY_GROUPS,
+  BASIC_PANTRY_PRESET,
+  resolvePantryText,
+  generateRecipesForPantry
+} from './recipes.js';
 
 const MEAL_ORDER = ['desayuno', 'almuerzo', 'cena', 'snack'];
 const MAIN_ARC_LEN = 263.9;  // 270 deg of r=56 circle
@@ -58,9 +66,14 @@ const state = {
 
   logs: loadAllLogs(),
   water: loadAllWater(),
+  pantry: loadPantry(),
   customFoods: loadCustomFoods(),
   goals: loadGoals(),
   theme: loadTheme(),
+
+  // Recetas con insumos en casa
+  recipeMode: 'remaining',
+  recipeMealFilter: 'all',
 
   // Búsqueda principal
   searchQuery: '',
@@ -165,6 +178,7 @@ function switchView(viewName) {
     panel.hidden = panel.id !== `view-${viewName}`;
   });
 
+  if (viewName === 'recipes') renderRecipesView();
   if (viewName === 'explore') renderCatalog();
   if (viewName === 'compare') renderCompare();
   if (viewName === 'custom') renderCustomFoods();
@@ -1331,6 +1345,387 @@ function syncGoalsForm() {
    Inicialización y Eventos
    ========================================================================== */
 
+/* ==========================================================================
+   Vista: Recetas con mis Insumos (Despensa + Plan Diario + Recetas Escaladas)
+   ========================================================================== */
+
+const PRESET_PANTRY_IDS = new Set(PANTRY_GROUPS.flatMap(g => g.items.map(i => i.foodId)));
+
+function computeRecipeTarget() {
+  const g = state.goals;
+  if (state.recipeMode === 'full-day') {
+    return {
+      kcal: g.kcal, p: g.p, c: g.c, f: g.f,
+      eyebrow: 'Objetivo: día completo (tu meta diaria)'
+    };
+  }
+  if (state.recipeMode === 'single-meal') {
+    return {
+      kcal: Math.round(g.kcal * 0.35),
+      p: Math.round(g.p * 0.35),
+      c: Math.round(g.c * 0.35),
+      f: Math.round(g.f * 0.35),
+      eyebrow: 'Objetivo: una comida principal (~35% de tu día)'
+    };
+  }
+  const totals = getDayTotals(state.dateKey);
+  const remKcal = Math.round(g.kcal - totals.kcal);
+  const remP = Math.max(0, round1(g.p - totals.p));
+  const remC = Math.max(0, round1(g.c - totals.c));
+  const remF = Math.max(0, round1(g.f - totals.f));
+
+  if (remKcal < 140) {
+    return {
+      kcal: 280, p: Math.max(20, remP), c: Math.max(20, remC), f: Math.max(8, remF),
+      eyebrow: '¡Ya casi completaste tu meta hoy! Sugerencias ligeras'
+    };
+  }
+  return {
+    kcal: remKcal,
+    p: Math.max(15, Math.round(remP)),
+    c: Math.max(15, Math.round(remC)),
+    f: Math.max(6, Math.round(remF)),
+    eyebrow: `Lo que te falta para completar ${formatFriendlyDate(state.dateKey).toLowerCase()}`
+  };
+}
+
+function renderPantrySelector() {
+  const selected = new Set(state.pantry);
+  const n = state.pantry.length;
+  $('pantry-count-badge').textContent = `${n} ${n === 1 ? 'insumo' : 'insumos'}`;
+
+  $('pantry-groups').innerHTML = PANTRY_GROUPS.map(group => `
+    <div class="pantry-group">
+      <span class="pantry-group-title">${escapeHtml(group.label)}</span>
+      <div class="pantry-chips">
+        ${group.items.map(item => {
+          const isSel = selected.has(item.foodId);
+          return `
+            <button type="button" class="pantry-chip${isSel ? ' selected' : ''}" data-pantry-id="${item.foodId}" aria-pressed="${isSel}">
+              ${isSel ? '<span aria-hidden="true">✓</span>' : ''}
+              <span>${escapeHtml(item.label)}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  // Mostrar insumos extra escritos manualmente que no están en los chips fijos
+  const extras = state.pantry.filter(id => !PRESET_PANTRY_IDS.has(id));
+  const extrasEl = $('pantry-extra-chips');
+  if (extras.length === 0) {
+    extrasEl.hidden = true;
+    extrasEl.innerHTML = '';
+  } else {
+    const allFoods = [...state.customFoods, ...FOODS_DB];
+    extrasEl.hidden = false;
+    extrasEl.innerHTML = `<span style="font-size:0.76rem; font-weight:700; color:var(--ink-muted); align-self:center;">Otros añadidos:</span>` +
+      extras.map(id => {
+        const f = allFoods.find(x => x.id === id);
+        const label = f ? f.name : id;
+        return `<button type="button" class="pantry-extra-pill" data-pantry-id="${id}" title="Quitar">${escapeHtml(label)} <span aria-hidden="true">×</span></button>`;
+      }).join('');
+  }
+}
+
+function renderRecipesView() {
+  const target = computeRecipeTarget();
+
+  $('recipe-target-eyebrow').textContent = target.eyebrow;
+  $('recipe-target-nums').innerHTML = `
+    <strong>${fmtNum(target.kcal)} kcal</strong>
+    <span style="padding:2px 9px; border-radius:999px; background:rgba(255,255,255,0.12); color:#FF8E6B; font-size:0.84rem; font-weight:700;">P ${fmtGrams(target.p)}g</span>
+    <span style="padding:2px 9px; border-radius:999px; background:rgba(255,255,255,0.12); color:#F8C456; font-size:0.84rem; font-weight:700;">C ${fmtGrams(target.c)}g</span>
+    <span style="padding:2px 9px; border-radius:999px; background:rgba(255,255,255,0.12); color:#78E09B; font-size:0.84rem; font-weight:700;">G ${fmtGrams(target.f)}g</span>
+  `;
+
+  document.querySelectorAll('[data-recipe-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.recipeMode === state.recipeMode);
+  });
+  document.querySelectorAll('[data-recipe-meal]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.recipeMeal === state.recipeMealFilter);
+  });
+
+  renderPantrySelector();
+
+  const planContainer = $('recipe-plan-container');
+  const grid = $('recipes-results-grid');
+
+  if (state.pantry.length === 0) {
+    planContainer.innerHTML = '';
+    grid.innerHTML = `
+      <div class="panel-card search-empty-state" style="grid-column:1/-1; padding:32px 20px;">
+        <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:1.2rem; color:var(--ink);">Dime qué tienes en tu cocina</h3>
+        <p style="margin:0 auto 16px; max-width:48ch; color:var(--ink-secondary);">
+          Marca arriba los insumos que tienes disponibles (o escríbelos separados por coma) y te armaré recetas con <strong>gramos exactos</strong> para cuadrar tus macros.
+        </p>
+        <button type="button" class="btn-primary" id="recipes-empty-basic-btn">Probar con despensa básica (14 insumos)</button>
+      </div>
+    `;
+    return;
+  }
+
+  const loggedMeals = [...new Set(getDayEntries().map(e => e.meal))];
+  const { plan, recipes } = generateRecipesForPantry({
+    pantryIds: state.pantry,
+    target,
+    mealFilter: state.recipeMealFilter,
+    mode: state.recipeMode,
+    loggedMeals,
+    customFoods: state.customFoods
+  });
+
+  planContainer._plan = plan;
+  grid._recipes = recipes;
+
+  // Render Plan Multi-Comida para cerrar el día
+  if (plan && plan.meals.length >= 2) {
+    const planScopeText = state.recipeMode === 'full-day' ? 'para tu día completo' : 'para cerrar tu día';
+    planContainer.innerHTML = `
+      <section class="plan-card" aria-label="Plan sugerido para cerrar tus macros">
+        <div class="plan-head">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+              <span class="recipe-badge match-full">100% con tus insumos</span>
+              <span class="recipe-badge fit-score tabular">${plan.macroFitPct}% ajuste a tus macros</span>
+            </div>
+            <h3 class="plan-title">Plan sugerido (${plan.meals.length} comidas) ${planScopeText}</h3>
+            <div class="plan-sub tabular">
+              <span><strong>${fmtNum(plan.totals.kcal)} kcal</strong></span>
+              <span class="macro-pill-inline p">P ${fmtGrams(plan.totals.p)}g</span>
+              <span class="macro-pill-inline c">C ${fmtGrams(plan.totals.c)}g</span>
+              <span class="macro-pill-inline f">G ${fmtGrams(plan.totals.f)}g</span>
+              <span>Fibra ${fmtGrams(plan.totals.fiber)}g</span>
+            </div>
+          </div>
+          <button type="button" class="btn-primary" id="log-full-plan-btn">+ Registrar plan completo</button>
+        </div>
+
+        <div class="plan-meals-grid">
+          ${plan.meals.map(m => `
+            <div class="plan-meal-box">
+              <div class="plan-meal-kicker tabular">
+                <span>${MEAL_META[m.assignedMeal]?.label || m.assignedMeal}</span>
+                <span>${fmtNum(m.totals.kcal)} kcal</span>
+              </div>
+              <div class="plan-meal-name">${escapeHtml(m.title)}</div>
+              <div class="result-meta tabular" style="margin:0; gap:8px;">
+                <span class="macro-pill-inline p">P ${fmtGrams(m.totals.p)}g</span>
+                <span class="macro-pill-inline c">C ${fmtGrams(m.totals.c)}g</span>
+                <span class="macro-pill-inline f">G ${fmtGrams(m.totals.f)}g</span>
+              </div>
+              <div class="plan-ing-mini tabular">
+                ${m.items.map(it => `${fmtGrams(it.grams)}${it.food.liquid ? 'ml' : 'g'} ${escapeHtml(it.food.name.split('(')[0].trim())}`).join(' · ')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    `;
+  } else {
+    planContainer.innerHTML = '';
+  }
+
+  // Render Recetas Individuales Escaladas
+  if (recipes.length === 0) {
+    grid.innerHTML = `
+      <div class="panel-card search-empty-state" style="grid-column:1/-1;">
+        Con esos insumos aún no alcanza para armar una receta completa. Agrega al menos 1 proteína (ej. pollo, huevos, atún) y 1 carbohidrato (ej. arroz, avena, papa).
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = recipes.map((rec, idx) => {
+    const macroKcal = rec.totals.p * 4 + rec.totals.c * 4 + rec.totals.f * 9;
+    const pctP = macroKcal > 0 ? Math.round((rec.totals.p * 4 / macroKcal) * 100) : 33;
+    const pctC = macroKcal > 0 ? Math.round((rec.totals.c * 4 / macroKcal) * 100) : 34;
+    const pctF = macroKcal > 0 ? Math.max(0, 100 - pctP - pctC) : 33;
+
+    const matchBadge = rec.missingFoods.length === 0
+      ? '<span class="recipe-badge match-full">✓ 100% tus insumos</span>'
+      : `<span class="recipe-badge match-near">Te falta: ${escapeHtml(rec.missingFoods[0].split('(')[0].trim())}</span>`;
+
+    return `
+      <article class="recipe-card">
+        <div>
+          <div class="recipe-badges-row">
+            <span class="recipe-badge meta-pill">${MEAL_META[rec.mealType]?.label || 'Comida'} · ${rec.timeMin} min</span>
+            ${matchBadge}
+            <span class="recipe-badge fit-score tabular">${rec.macroFitPct}% ajuste</span>
+          </div>
+          <h3 class="recipe-card-title">${escapeHtml(rec.title)}</h3>
+
+          <div class="recipe-macros-strip tabular">
+            <div class="recipe-macro-mini kcal"><strong>${fmtNum(rec.totals.kcal)}</strong><span>kcal</span></div>
+            <div class="recipe-macro-mini p"><strong>${fmtGrams(rec.totals.p)}g</strong><span>Proteína</span></div>
+            <div class="recipe-macro-mini c"><strong>${fmtGrams(rec.totals.c)}g</strong><span>Carbs</span></div>
+            <div class="recipe-macro-mini f"><strong>${fmtGrams(rec.totals.f)}g</strong><span>Grasas</span></div>
+          </div>
+
+          <div class="macro-ratio-bar" style="height:5px; margin-top:10px;">
+            <div class="ratio-seg p" style="width:${pctP}%"></div>
+            <div class="ratio-seg c" style="width:${pctC}%"></div>
+            <div class="ratio-seg f" style="width:${pctF}%"></div>
+          </div>
+
+          <ul class="recipe-ingredients-list tabular">
+            ${rec.items.map(it => `
+              <li class="recipe-ing-row${it.inPantry ? '' : ' missing'}">
+                <span class="recipe-ing-left">
+                  <span class="recipe-ing-grams">${fmtGrams(it.grams)} ${it.food.liquid ? 'ml' : 'g'}</span>
+                  <span class="recipe-ing-name">${escapeHtml(it.food.name)}</span>
+                </span>
+                <span style="font-size:0.76rem; color:var(--ink-muted); white-space:nowrap;">
+                  ${it.inPantry ? `${it.macros.kcal} kcal` : 'Falta'}
+                </span>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <details class="recipe-steps-details">
+            <summary>
+              <span>Ver preparación paso a paso (${rec.steps.length} pasos)</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <ol class="recipe-steps-ol">
+              ${rec.steps.map(st => `<li>${escapeHtml(st)}</li>`).join('')}
+            </ol>
+          </details>
+
+          <div class="recipe-card-foot">
+            <select class="meal-select" data-recipe-meal-select="${idx}" aria-label="Momento del día" style="padding:7px 10px; font-size:0.82rem;">
+              <option value="desayuno"${rec.mealType === 'desayuno' ? ' selected' : ''}>Desayuno</option>
+              <option value="almuerzo"${rec.mealType === 'almuerzo' ? ' selected' : ''}>Almuerzo</option>
+              <option value="cena"${rec.mealType === 'cena' ? ' selected' : ''}>Cena</option>
+              <option value="snack"${rec.mealType === 'snack' ? ' selected' : ''}>Snacks</option>
+            </select>
+            <button type="button" class="btn-primary" style="padding:9px 15px; font-size:0.84rem;" data-log-recipe="${idx}">+ Agregar a mi Diario</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function togglePantryItem(foodId) {
+  if (state.pantry.includes(foodId)) {
+    state.pantry = state.pantry.filter(id => id !== foodId);
+  } else {
+    state.pantry = [...state.pantry, foodId];
+  }
+  savePantry(state.pantry);
+  renderRecipesView();
+}
+
+function bindRecipesEvents() {
+  $('coach-recipes-btn')?.addEventListener('click', () => switchView('recipes'));
+  $('explore-custom-shortcut')?.addEventListener('click', () => switchView('custom'));
+
+  $('recipe-target-banner').addEventListener('click', e => {
+    const btn = e.target.closest('[data-recipe-mode]');
+    if (!btn) return;
+    state.recipeMode = btn.dataset.recipeMode;
+    renderRecipesView();
+  });
+
+  $('recipe-meal-filters').addEventListener('click', e => {
+    const btn = e.target.closest('[data-recipe-meal]');
+    if (!btn) return;
+    state.recipeMealFilter = btn.dataset.recipeMeal;
+    renderRecipesView();
+  });
+
+  $('pantry-groups').addEventListener('click', e => {
+    const chip = e.target.closest('[data-pantry-id]');
+    if (chip) togglePantryItem(chip.dataset.pantryId);
+  });
+
+  $('pantry-extra-chips').addEventListener('click', e => {
+    const chip = e.target.closest('[data-pantry-id]');
+    if (chip) togglePantryItem(chip.dataset.pantryId);
+  });
+
+  $('pantry-basic-btn').addEventListener('click', () => {
+    state.pantry = [...new Set([...state.pantry, ...BASIC_PANTRY_PRESET])];
+    savePantry(state.pantry);
+    renderRecipesView();
+    showToast('Despensa básica cargada');
+  });
+
+  $('pantry-clear-btn').addEventListener('click', () => {
+    state.pantry = [];
+    savePantry(state.pantry);
+    renderRecipesView();
+    showToast('Despensa limpiada');
+  });
+
+  $('pantry-add-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = $('pantry-text-input');
+    const raw = input.value.trim();
+    if (!raw) return;
+    const { matchedIds, unmatched } = resolvePantryText(raw, state.customFoods);
+    if (matchedIds.length > 0) {
+      state.pantry = [...new Set([...state.pantry, ...matchedIds])];
+      savePantry(state.pantry);
+      renderRecipesView();
+    }
+    input.value = '';
+    if (matchedIds.length > 0 && unmatched.length === 0) {
+      showToast(`Añadidos ${matchedIds.length} ${matchedIds.length === 1 ? 'insumo' : 'insumos'} a tu despensa`);
+    } else if (matchedIds.length > 0 && unmatched.length > 0) {
+      showToast(`Añadidos ${matchedIds.length} insumos (no reconocido: ${unmatched.join(', ')})`);
+    } else {
+      showToast(`No reconocimos "${raw}". Prueba nombres simples como pollo, arroz, palta`);
+    }
+  });
+
+  $('recipe-plan-container').addEventListener('click', e => {
+    if (e.target.id !== 'log-full-plan-btn') return;
+    const plan = $('recipe-plan-container')._plan;
+    if (!plan) return;
+    let totalItems = 0;
+    for (const mealRec of plan.meals) {
+      for (const it of mealRec.items) {
+        addEntryToDay(it.food, it.grams, mealRec.assignedMeal, true);
+        totalItems++;
+      }
+    }
+    saveAllLogs(state.logs);
+    renderDayWorkspace();
+    switchView('calc');
+    showToast(`Plan completo registrado (${plan.meals.length} comidas · ${totalItems} ingredientes)`);
+  });
+
+  $('recipes-results-grid').addEventListener('click', e => {
+    if (e.target.id === 'recipes-empty-basic-btn') {
+      state.pantry = [...BASIC_PANTRY_PRESET];
+      savePantry(state.pantry);
+      renderRecipesView();
+      showToast('Despensa básica cargada');
+      return;
+    }
+    const btn = e.target.closest('[data-log-recipe]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.logRecipe);
+    const rec = $('recipes-results-grid')._recipes?.[idx];
+    if (!rec) return;
+    const selectEl = $('recipes-results-grid').querySelector(`[data-recipe-meal-select="${idx}"]`);
+    const meal = selectEl ? selectEl.value : rec.mealType;
+    for (const it of rec.items) {
+      addEntryToDay(it.food, it.grams, meal, true);
+    }
+    saveAllLogs(state.logs);
+    renderDayWorkspace();
+    renderRecipesView();
+    showToast(`Receta agregada a ${MEAL_META[meal].label}: ${rec.title}`);
+  });
+}
+
 function init() {
   applyTheme(state.theme);
   setTargetMeal(state.targetMeal);
@@ -1702,6 +2097,7 @@ function init() {
       importBackupData(await file.text());
       state.logs = loadAllLogs();
       state.water = loadAllWater();
+      state.pantry = loadPantry();
       state.customFoods = loadCustomFoods();
       state.goals = loadGoals();
       renderCustomFoods();
@@ -1767,6 +2163,7 @@ function init() {
   });
 
   // Render inicial
+  bindRecipesEvents();
   renderDayWorkspace();
   syncGoalsForm();
 
