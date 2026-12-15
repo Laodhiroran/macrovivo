@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MacroVivo — Calculadora de Macros y Calorías al Instante</title>
-  <meta name="description" content="Escribe cualquier comida y descubre al instante sus calorías, proteínas, carbohidratos y grasas. Compara alimentos, arma tu día y accede desde cualquier dispositivo." />
-  <meta name="theme-color" content="#1E6B47" />
+  <title>MacroVivo — Diario de Macros, Calorías y Nutrición en la Nube</title>
+  <meta name="description" content="Escribe cualquier comida y conoce al instante sus calorías, proteínas, carbohidratos, grasas y fibra. Organiza tus comidas, compara alimentos y controla tu hidratación desde cualquier dispositivo." />
+  <meta name="theme-color" content="#103F2A" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,458 +14,669 @@
   <link rel="stylesheet" href="./index.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a href="#calculadora" class="brand" id="brand-home" aria-label="MacroVivo inicio">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" opacity="0.35" />
-            <path d="M12 3a9 9 0 0 1 8.5 6" />
-            <path d="M20.5 14a9 9 0 0 1-14.5 4.2" />
-            <circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none" />
-          </svg>
-        </span>
-        <span>MacroVivo</span>
-      </a>
+  <div class="app-shell">
+    <!-- ==================== SIDEBAR (ESCRITORIO) ==================== -->
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="sidebar-top">
+        <a href="#diario" class="brand" id="brand-home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" opacity="0.32" />
+              <path d="M12 3a9 9 0 0 1 8.5 6" stroke="#F8C456" />
+              <path d="M20.5 14a9 9 0 0 1-14.5 4.2" stroke="#78E09B" />
+              <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">MacroVivo</span>
+            <span class="brand-tagline">Nutrición &amp; Macros</span>
+          </span>
+        </a>
 
-      <nav class="nav-tabs" role="tablist" aria-label="Vistas principales">
-        <button class="nav-tab" role="tab" id="tab-calc" data-view="calc" aria-selected="true" aria-controls="view-calc">Calculadora</button>
-        <button class="nav-tab" role="tab" id="tab-compare" data-view="compare" aria-selected="false" aria-controls="view-compare">Comparar</button>
-        <button class="nav-tab" role="tab" id="tab-custom" data-view="custom" aria-selected="false" aria-controls="view-custom">Mis alimentos</button>
-        <button class="nav-tab" role="tab" id="tab-goals" data-view="goals" aria-selected="false" aria-controls="view-goals">Objetivos</button>
-      </nav>
+        <nav class="side-nav" role="tablist" aria-label="Vistas principales">
+          <button type="button" class="side-nav-btn" role="tab" id="tab-calc" data-view="calc" aria-selected="true" aria-controls="view-calc">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+            <span>Mi Diario</span>
+          </button>
+          <button type="button" class="side-nav-btn" role="tab" id="tab-explore" data-view="explore" aria-selected="false" aria-controls="view-explore">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+            <span>Explorar Alimentos</span>
+          </button>
+          <button type="button" class="side-nav-btn" role="tab" id="tab-compare" data-view="compare" aria-selected="false" aria-controls="view-compare">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            <span>Comparar X vs Y</span>
+          </button>
+          <button type="button" class="side-nav-btn" role="tab" id="tab-custom" data-view="custom" aria-selected="false" aria-controls="view-custom">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span>Mis Alimentos</span>
+          </button>
+          <button type="button" class="side-nav-btn" role="tab" id="tab-goals" data-view="goals" aria-selected="false" aria-controls="view-goals">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+            <span>Objetivos</span>
+          </button>
+        </nav>
+      </div>
 
-      <div class="topbar-actions">
-        <button class="icon-btn" id="theme-toggle-btn" title="Cambiar tema claro / oscuro" aria-label="Cambiar tema claro u oscuro">
-          <svg id="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+      <div class="sidebar-bottom">
+        <div class="sidebar-mini-card">
+          <div class="sidebar-mini-top">
+            <span>Hoy</span>
+            <span class="streak-chip tabular" id="sidebar-streak">Racha: 0 días</span>
+          </div>
+          <div class="sidebar-mini-kcal tabular" id="sidebar-mini-kcal">0 <span>/ 2,100 kcal</span></div>
+          <div class="progress-track">
+            <div class="progress-fill" id="sidebar-mini-bar" style="width: 0%; background: var(--accent);"></div>
+          </div>
+        </div>
+
+        <button type="button" class="sidebar-theme-row" id="theme-toggle-btn" aria-label="Cambiar tema claro u oscuro">
+          <span id="theme-toggle-label">Modo oscuro</span>
+          <svg id="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
             <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
           </svg>
-          <svg id="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
           </svg>
         </button>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <main class="container">
-    <!-- ==================== VISTA 1: CALCULADORA ==================== -->
-    <section id="view-calc" class="view-panel" role="tabpanel" aria-labelledby="tab-calc">
-      <div class="hero">
-        <div class="hero-top">
-          <div>
-            <h1>Macros al instante, sin complicaciones</h1>
-            <p class="hero-sub">Escribe cualquier comida con o sin cantidad (ej. <em>"200g pollo"</em>, <em>"2 huevos"</em>, <em>"1 palta"</em> o una marca) para ver sus macros y sumar tu día.</p>
-          </div>
-          <div class="date-control" aria-label="Selector de fecha">
-            <button class="date-nav-btn" id="date-prev-btn" aria-label="Día anterior">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-            </button>
-            <label class="date-label-wrap">
-              <span id="current-date-label">Hoy</span>
-              <input type="date" id="date-picker-input" aria-label="Elegir fecha" />
-            </label>
-            <button class="date-nav-btn" id="date-next-btn" aria-label="Día siguiente">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Barra de búsqueda principal -->
-      <div class="search-zone" id="search-zone">
-        <div class="search-bar-wrap">
-          <span class="search-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+    <!-- ==================== ÁREA PRINCIPAL ==================== -->
+    <div class="main-stage">
+      <!-- Barra superior compacta solo en móvil/tablet -->
+      <header class="mobile-topbar">
+        <a href="#diario" class="brand" id="brand-home-mob">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" opacity="0.32" />
+              <path d="M12 3a9 9 0 0 1 8.5 6" stroke="#F8C456" />
+              <path d="M20.5 14a9 9 0 0 1-14.5 4.2" stroke="#78E09B" />
+              <circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none" />
             </svg>
           </span>
-          <input
-            type="text"
-            id="food-search-input"
-            class="search-input"
-            placeholder='Escribe comida: "200g pechuga de pollo", "2 huevos", "1 taza arroz", "leche gloria"...'
-            autocomplete="off"
-            aria-label="Buscar alimento o escribir comida con cantidad"
-          />
-          <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Limpiar búsqueda" hidden>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-          <button type="button" class="batch-trigger-btn" id="open-batch-btn" title="Agregar varias comidas a la vez">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-            <span>Varios a la vez</span>
+          <span class="brand-name">MacroVivo</span>
+        </a>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="streak-chip tabular" id="mob-streak-badge">0 días</span>
+          <button type="button" class="icon-btn" id="theme-toggle-mob-btn" aria-label="Cambiar tema claro u oscuro">
+            <svg id="theme-icon-sun-mob" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+              <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg id="theme-icon-moon-mob" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
           </button>
         </div>
+      </header>
 
-        <div class="quick-row" id="quick-suggestions">
-          <span class="quick-label">Prueba rápido:</span>
-          <button type="button" class="chip" data-quick="150g pechuga de pollo">150g Pollo</button>
-          <button type="button" class="chip" data-quick="2 huevos">2 Huevos</button>
-          <button type="button" class="chip" data-quick="1 taza arroz blanco">1 taza Arroz</button>
-          <button type="button" class="chip" data-quick="1/2 palta">½ Palta</button>
-          <button type="button" class="chip" data-quick="50g avena">50g Avena</button>
-          <button type="button" class="chip" data-quick="1 plato ceviche">Ceviche</button>
-          <button type="button" class="chip" data-quick="1 scoop whey">1 scoop Whey</button>
-          <button type="button" class="chip" data-quick="150g yogurt griego">Yogurt griego</button>
-        </div>
-
-        <!-- Dropdown de resultados instantáneos + nube -->
-        <div class="search-results-panel" id="search-results-panel" role="listbox" aria-label="Resultados de alimentos" hidden></div>
-      </div>
-
-      <!-- Tarjeta Inspectora de Alimento Seleccionado -->
-      <article class="inspector-card" id="inspector-card" hidden>
-        <div class="inspector-header">
-          <div class="inspector-title-group">
-            <h2 id="inspector-name">Alimento</h2>
-            <p class="inspector-sub" id="inspector-sub"></p>
-          </div>
-          <button type="button" class="icon-btn" id="inspector-close-btn" aria-label="Cerrar tarjeta de macros">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-
-        <div class="inspector-grid">
-          <div class="portion-controls">
-            <div class="stepper-row">
-              <div class="qty-stepper">
-                <button type="button" class="stepper-btn" id="inspector-dec-btn" aria-label="Disminuir cantidad">−</button>
-                <input type="number" id="inspector-qty-input" class="qty-input tabular" min="1" step="any" value="100" aria-label="Cantidad" />
-                <span class="unit-label-static" id="inspector-unit-label">g</span>
-                <button type="button" class="stepper-btn" id="inspector-inc-btn" aria-label="Aumentar cantidad">+</button>
+      <main class="stage-inner">
+        <!-- ==================== VISTA 1: MI DIARIO ==================== -->
+        <section id="view-calc" class="view-panel" role="tabpanel" aria-labelledby="tab-calc">
+          <!-- Tarjeta Hero Energética (Estilo Fitia + Yazio + MacroFactor) -->
+          <section class="energy-hero" id="summary-section" aria-label="Resumen energético del día">
+            <div class="hero-header-row">
+              <div class="hero-heading-group">
+                <h1>Tu balance nutricional</h1>
+                <div class="hero-date-sub">
+                  <span id="hero-long-date">Hoy</span>
+                  <label class="hero-date-picker-btn">
+                    <span id="current-date-label">Hoy</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+                    <input type="date" id="date-picker-input" aria-label="Elegir fecha" />
+                  </label>
+                </div>
               </div>
 
-              <select id="inspector-meal-select" class="meal-select" aria-label="Momento del día">
-                <option value="desayuno">Desayuno</option>
-                <option value="almuerzo" selected>Almuerzo</option>
-                <option value="cena">Cena</option>
-                <option value="snack">Snack</option>
-              </select>
+              <!-- Franja interactiva de 7 días -->
+              <div class="week-strip" id="week-strip" aria-label="Selector semanal"></div>
             </div>
 
-            <div class="unit-presets" id="inspector-unit-presets" aria-label="Porciones rápidas"></div>
-          </div>
+            <div class="hero-metrics-grid">
+              <!-- Medidor radial principal de calorías -->
+              <div class="calorie-gauge-block">
+                <div class="side-kcal-stat tabular">
+                  <span class="side-kcal-val" id="hero-consumed-val">0</span>
+                  <span class="side-kcal-lbl">Consumidas</span>
+                </div>
 
-          <div>
-            <div class="inspector-macros">
-              <div class="macro-tile kcal">
-                <span class="macro-tile-val tabular" id="ins-kcal">0</span>
-                <span class="macro-tile-lbl">kcal</span>
+                <div class="main-ring-wrap" id="calorie-ring-toggle" title="Toca para alternar entre restantes y consumidas" role="button" tabindex="0">
+                  <svg class="main-ring-svg" viewBox="0 0 140 140" aria-hidden="true">
+                    <circle class="main-ring-track" cx="70" cy="70" r="56" stroke-dasharray="263.9 351.9" />
+                    <circle class="main-ring-fill" id="main-kcal-arc" cx="70" cy="70" r="56" stroke-dasharray="263.9 351.9" stroke-dashoffset="263.9" />
+                  </svg>
+                  <div class="main-ring-center">
+                    <span class="main-ring-num tabular" id="main-ring-val">2,100</span>
+                    <span class="main-ring-sub" id="main-ring-lbl">kcal restantes</span>
+                  </div>
+                </div>
+
+                <div class="side-kcal-stat tabular">
+                  <span class="side-kcal-val" id="goal-kcal-display">2,100</span>
+                  <span class="side-kcal-lbl">Meta kcal</span>
+                </div>
               </div>
-              <div class="macro-tile p">
-                <span class="macro-tile-val tabular" id="ins-p">0g</span>
-                <span class="macro-tile-lbl">Proteína</span>
-              </div>
-              <div class="macro-tile c">
-                <span class="macro-tile-val tabular" id="ins-c">0g</span>
-                <span class="macro-tile-lbl">Carbs</span>
-              </div>
-              <div class="macro-tile f">
-                <span class="macro-tile-val tabular" id="ins-f">0g</span>
-                <span class="macro-tile-lbl">Grasas</span>
+
+              <!-- 3 Anillos circulares individuales de Macros -->
+              <div class="hero-macro-rings">
+                <div class="macro-ring-card">
+                  <div class="mini-ring-wrap">
+                    <svg class="mini-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                      <circle class="mini-ring-track" cx="32" cy="32" r="26" />
+                      <circle class="mini-ring-fill p" id="ring-p" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4" />
+                    </svg>
+                    <span class="mini-ring-pct tabular" id="ring-p-pct">0%</span>
+                  </div>
+                  <span class="macro-ring-name">Proteínas</span>
+                  <span class="macro-ring-vals tabular"><strong id="total-p">0g</strong> / <span id="goal-p-lbl">140g</span></span>
+                </div>
+
+                <div class="macro-ring-card">
+                  <div class="mini-ring-wrap">
+                    <svg class="mini-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                      <circle class="mini-ring-track" cx="32" cy="32" r="26" />
+                      <circle class="mini-ring-fill c" id="ring-c" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4" />
+                    </svg>
+                    <span class="mini-ring-pct tabular" id="ring-c-pct">0%</span>
+                  </div>
+                  <span class="macro-ring-name">Carbohidratos</span>
+                  <span class="macro-ring-vals tabular"><strong id="total-c">0g</strong> / <span id="goal-c-lbl">230g</span></span>
+                </div>
+
+                <div class="macro-ring-card">
+                  <div class="mini-ring-wrap">
+                    <svg class="mini-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                      <circle class="mini-ring-track" cx="32" cy="32" r="26" />
+                      <circle class="mini-ring-fill f" id="ring-f" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4" />
+                    </svg>
+                    <span class="mini-ring-pct tabular" id="ring-f-pct">0%</span>
+                  </div>
+                  <span class="macro-ring-name">Grasas</span>
+                  <span class="macro-ring-vals tabular"><strong id="total-f">0g</strong> / <span id="goal-f-lbl">65g</span></span>
+                </div>
               </div>
             </div>
-            <div class="macro-ratio-bar" aria-label="Distribución calórica">
-              <div class="ratio-seg p" id="ins-bar-p" style="width: 33%"></div>
-              <div class="ratio-seg c" id="ins-bar-c" style="width: 34%"></div>
-              <div class="ratio-seg f" id="ins-bar-f" style="width: 33%"></div>
+
+            <div class="hero-footer-strip tabular">
+              <div class="hero-mini-pills">
+                <span>Fibra: <strong id="total-fiber">0 g</strong></span>
+                <span>Azúcares: <strong id="total-sugar">0 g</strong></span>
+                <span>Agua: <strong id="hero-water-val">0 / 2.0 L</strong></span>
+              </div>
+              <button type="button" class="hero-goal-link" id="jump-to-goals-btn">
+                Ajustar metas
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
             </div>
+          </section>
+
+          <!-- Buscador Spotlight Inteligente -->
+          <div class="search-zone" id="search-zone">
+            <div class="search-bar-wrap">
+              <span class="search-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+                </svg>
+              </span>
+              <span class="search-target-pill" id="search-target-pill">Almuerzo</span>
+              <input
+                type="text"
+                id="food-search-input"
+                class="search-input"
+                placeholder='Escribe comida: "200g pollo", "2 huevos", "1 taza arroz", "leche gloria", o código...'
+                autocomplete="off"
+                aria-label="Buscar comida o escribir cantidad y alimento"
+              />
+              <button type="button" class="search-clear-btn" id="search-clear-btn" aria-label="Limpiar búsqueda" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+              <button type="button" class="batch-trigger-btn" id="open-batch-btn" title="Pegar varias comidas de golpe">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                <span>Varios a la vez</span>
+              </button>
+            </div>
+
+            <div class="search-results-panel" id="search-results-panel" role="listbox" aria-label="Resultados de alimentos" hidden></div>
           </div>
-        </div>
 
-        <div class="inspector-footer">
-          <div class="inspector-extras tabular" id="inspector-extras"></div>
-          <button type="button" class="btn-primary" id="inspector-add-btn">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-            Agregar a mi lista
-          </button>
-        </div>
-      </article>
+          <!-- Ficha Inspectora Interactiva (Slider de porción + % meta diaria) -->
+          <article class="inspector-card" id="inspector-card" hidden>
+            <div class="inspector-header">
+              <div class="inspector-head-left">
+                <span class="cat-avatar" id="inspector-cat-icon" aria-hidden="true"></span>
+                <div class="inspector-title-group">
+                  <h2 id="inspector-name">Alimento</h2>
+                  <div class="inspector-badges" id="inspector-badges"></div>
+                </div>
+              </div>
+              <button type="button" class="icon-btn" id="inspector-close-btn" aria-label="Cerrar ficha nutricional">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
 
-      <!-- Espacio principal 2 columnas: Lista de comidas + Resumen total -->
-      <div class="workspace-grid">
-        <section class="panel-card" aria-labelledby="food-list-heading">
-          <div class="panel-header">
-            <h2 class="panel-title" id="food-list-heading">Tus comidas</h2>
-            <span class="panel-count tabular" id="entries-count-badge">0 alimentos</span>
-          </div>
+            <div class="inspector-grid">
+              <div class="portion-controls">
+                <div class="stepper-row">
+                  <div class="qty-stepper">
+                    <button type="button" class="stepper-btn" id="inspector-dec-btn" aria-label="Disminuir porción">−</button>
+                    <input type="number" id="inspector-qty-input" class="qty-input tabular" min="0.1" step="any" value="100" aria-label="Cantidad" />
+                    <span class="unit-label-static" id="inspector-unit-label">g</span>
+                    <button type="button" class="stepper-btn" id="inspector-inc-btn" aria-label="Aumentar porción">+</button>
+                  </div>
+                </div>
 
-          <div class="meal-filter-bar" id="meal-filter-bar" role="group" aria-label="Filtrar por comida">
-            <button type="button" class="meal-pill active" data-meal="all">Todo el día</button>
-            <button type="button" class="meal-pill" data-meal="desayuno">Desayuno</button>
-            <button type="button" class="meal-pill" data-meal="almuerzo">Almuerzo</button>
-            <button type="button" class="meal-pill" data-meal="cena">Cena</button>
-            <button type="button" class="meal-pill" data-meal="snack">Snack</button>
-          </div>
+                <div class="slider-wrap">
+                  <div class="slider-labels tabular">
+                    <span>Ajuste rápido</span>
+                    <span id="inspector-grams-readout">100 g</span>
+                  </div>
+                  <input type="range" id="inspector-slider" class="portion-slider" min="10" max="500" step="5" value="100" aria-label="Deslizador de gramos" />
+                </div>
 
-          <div class="food-list" id="logged-food-list"></div>
+                <div class="unit-presets" id="inspector-unit-presets" aria-label="Porciones sugeridas"></div>
 
-          <div class="list-footer-actions" id="list-footer-actions" hidden>
-            <button type="button" class="btn-secondary" id="copy-summary-btn">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-              Copiar resumen
-            </button>
-            <button type="button" class="btn-danger-ghost" id="clear-day-btn">Limpiar día</button>
+                <div class="inspector-meal-pills" id="inspector-meal-pills" role="group" aria-label="Elegir comida">
+                  <button type="button" class="ins-meal-btn" data-ins-meal="desayuno">Desayuno</button>
+                  <button type="button" class="ins-meal-btn active" data-ins-meal="almuerzo">Almuerzo</button>
+                  <button type="button" class="ins-meal-btn" data-ins-meal="cena">Cena</button>
+                  <button type="button" class="ins-meal-btn" data-ins-meal="snack">Snacks</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="inspector-macros">
+                  <div class="macro-tile kcal">
+                    <span class="macro-tile-val tabular" id="ins-kcal">0</span>
+                    <span class="macro-tile-lbl">kcal</span>
+                    <span class="macro-tile-pct tabular" id="ins-kcal-goal">0% meta</span>
+                  </div>
+                  <div class="macro-tile p">
+                    <span class="macro-tile-val tabular" id="ins-p">0g</span>
+                    <span class="macro-tile-lbl">Proteína</span>
+                    <span class="macro-tile-pct tabular" id="ins-p-goal">0% meta</span>
+                  </div>
+                  <div class="macro-tile c">
+                    <span class="macro-tile-val tabular" id="ins-c">0g</span>
+                    <span class="macro-tile-lbl">Carbs</span>
+                    <span class="macro-tile-pct tabular" id="ins-c-goal">0% meta</span>
+                  </div>
+                  <div class="macro-tile f">
+                    <span class="macro-tile-val tabular" id="ins-f">0g</span>
+                    <span class="macro-tile-lbl">Grasas</span>
+                    <span class="macro-tile-pct tabular" id="ins-f-goal">0% meta</span>
+                  </div>
+                </div>
+                <div class="macro-ratio-bar" aria-label="Distribución calórica del alimento">
+                  <div class="ratio-seg p" id="ins-bar-p" style="width: 33%"></div>
+                  <div class="ratio-seg c" id="ins-bar-c" style="width: 34%"></div>
+                  <div class="ratio-seg f" id="ins-bar-f" style="width: 33%"></div>
+                </div>
+                <div class="inspector-extras tabular" id="inspector-extras" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+
+            <div class="inspector-footer">
+              <span id="inspector-base-ref" class="tabular" style="font-size:0.8rem; color:var(--ink-muted);"></span>
+              <button type="button" class="btn-primary" id="inspector-add-btn">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+                <span id="inspector-add-label">Agregar a Almuerzo</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Combos rápidos de 1 clic -->
+          <section class="combos-section" aria-label="Combos de comida rápidos">
+            <div class="section-micro-head">
+              <span class="section-micro-title">Combos completos en 1 toque</span>
+              <button type="button" class="link-btn" id="explore-shortcut-btn">Ver catálogo de 130+ alimentos →</button>
+            </div>
+            <div class="combos-rail" id="combos-rail"></div>
+          </section>
+
+          <!-- Grid principal: 4 Tarjetas de Comida + Widgets de Insights -->
+          <div class="diary-grid">
+            <div class="meals-column">
+              <div id="meals-container" style="display:flex; flex-direction:column; gap:14px;"></div>
+
+              <div class="diary-actions-bar">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn-secondary" id="copy-summary-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    Copiar resumen
+                  </button>
+                  <button type="button" class="btn-secondary" id="duplicate-yesterday-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    Repetir ayer
+                  </button>
+                </div>
+                <button type="button" class="btn-danger-ghost" id="clear-day-btn">Limpiar día</button>
+              </div>
+            </div>
+
+            <!-- Columna lateral de widgets (Hidratación, Tendencia 7 días, Balance) -->
+            <aside class="insights-column" aria-label="Panel de seguimiento">
+              <!-- Widget 1: Hidratación Diaria -->
+              <section class="widget-card" aria-labelledby="water-heading">
+                <div class="widget-head">
+                  <h2 class="widget-title" id="water-heading">Hidratación</h2>
+                  <span class="widget-pill water tabular" id="water-badge">0 / 2,000 ml</span>
+                </div>
+                <div class="water-glasses-grid" id="water-glasses-grid" role="group" aria-label="Vasos de agua de 250 ml"></div>
+                <div class="water-controls">
+                  <span class="water-hint">Toca cada vaso (+250 ml)</span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn-secondary" id="water-minus-btn" style="padding:5px 10px;">−250</button>
+                    <button type="button" class="btn-secondary" id="water-plus-btn" style="padding:5px 10px; color:var(--water); border-color:var(--water);">+250 ml</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Widget 2: Tendencia de 7 días -->
+              <section class="widget-card" aria-labelledby="trend-heading">
+                <div class="widget-head">
+                  <h2 class="widget-title" id="trend-heading">Últimos 7 días</h2>
+                  <span class="widget-pill tabular" id="trend-avg-badge">Prom: 0 kcal</span>
+                </div>
+                <div class="trend-chart-wrap" id="trend-chart-wrap"></div>
+              </section>
+
+              <!-- Widget 3: Distribución Energética & Coach -->
+              <section class="widget-card" aria-labelledby="balance-heading">
+                <div class="widget-head">
+                  <h2 class="widget-title" id="balance-heading">Distribución calórica</h2>
+                  <span class="widget-pill tabular" id="total-entries-badge">0 comidas</span>
+                </div>
+                <div class="macro-ratio-bar" style="height: 10px; margin-top: 0;">
+                  <div class="ratio-seg p" id="day-bar-p" style="width: 33%"></div>
+                  <div class="ratio-seg c" id="day-bar-c" style="width: 34%"></div>
+                  <div class="ratio-seg f" id="day-bar-f" style="width: 33%"></div>
+                </div>
+                <div class="split-legend tabular">
+                  <div class="split-leg-item">
+                    <span class="split-leg-pct p" id="day-pct-p">0%</span>
+                    <span class="split-leg-lbl">Proteína</span>
+                  </div>
+                  <div class="split-leg-item">
+                    <span class="split-leg-pct c" id="day-pct-c">0%</span>
+                    <span class="split-leg-lbl">Carbs</span>
+                  </div>
+                  <div class="split-leg-item">
+                    <span class="split-leg-pct f" id="day-pct-f">0%</span>
+                    <span class="split-leg-lbl">Grasas</span>
+                  </div>
+                </div>
+                <p class="coach-note" id="coach-note">Empieza buscando una comida arriba o toca uno de los combos rápidos para ver tu balance diario.</p>
+              </section>
+            </aside>
           </div>
         </section>
 
-        <aside class="panel-card summary-card" id="summary-section" aria-labelledby="summary-heading">
-          <div class="panel-header">
-            <h2 class="panel-title" id="summary-heading">Resumen total</h2>
-            <span class="panel-count" id="summary-scope-label">Todo el día</span>
+        <!-- ==================== VISTA 2: EXPLORAR CATÁLOGO VISUAL ==================== -->
+        <section id="view-explore" class="view-panel" role="tabpanel" aria-labelledby="tab-explore" hidden>
+          <div class="page-header">
+            <h2>Explorar alimentos</h2>
+            <p>Descubre los macros por cada 100 g, filtra por perfil nutricional y agrega directo a tu diario.</p>
           </div>
 
-          <div class="donut-hero">
-            <div class="donut-wrap">
-              <svg class="donut-svg" viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="donut-track" cx="60" cy="60" r="48" />
-                <circle class="donut-seg p" id="donut-p" cx="60" cy="60" r="48" stroke-dasharray="0 302" />
-                <circle class="donut-seg c" id="donut-c" cx="60" cy="60" r="48" stroke-dasharray="0 302" />
-                <circle class="donut-seg f" id="donut-f" cx="60" cy="60" r="48" stroke-dasharray="0 302" />
-              </svg>
-              <div class="donut-center">
-                <span class="donut-kcal tabular" id="total-kcal">0</span>
-                <span class="donut-sub">kcal</span>
-              </div>
-            </div>
-
-            <div class="kcal-stats tabular">
-              <div class="kcal-stat-line">
-                <span>Meta diaria</span>
-                <strong id="goal-kcal-display">2,100 kcal</strong>
-              </div>
-              <div class="kcal-stat-line">
-                <span>Fibra total</span>
-                <strong id="total-fiber">0 g</strong>
-              </div>
-              <div class="kcal-stat-line">
-                <span>Azúcares</span>
-                <strong id="total-sugar">0 g</strong>
-              </div>
-              <div class="kcal-remaining-pill" id="kcal-remaining-pill">Faltan 2,100 kcal</div>
-            </div>
-          </div>
-
-          <div class="macro-bars">
-            <div class="macro-bar-row">
-              <div class="macro-bar-top">
-                <span class="macro-bar-name"><span class="dot p"></span> Proteínas <span id="pct-p-lbl" class="tabular" style="color: var(--ink-muted); font-weight: 500;">(0%)</span></span>
-                <span class="macro-bar-nums tabular"><strong id="total-p">0 g</strong> / <span id="goal-p-lbl">140 g</span></span>
-              </div>
-              <div class="progress-track"><div class="progress-fill p" id="prog-p"></div></div>
-            </div>
-
-            <div class="macro-bar-row">
-              <div class="macro-bar-top">
-                <span class="macro-bar-name"><span class="dot c"></span> Carbohidratos <span id="pct-c-lbl" class="tabular" style="color: var(--ink-muted); font-weight: 500;">(0%)</span></span>
-                <span class="macro-bar-nums tabular"><strong id="total-c">0 g</strong> / <span id="goal-c-lbl">230 g</span></span>
-              </div>
-              <div class="progress-track"><div class="progress-fill c" id="prog-c"></div></div>
-            </div>
-
-            <div class="macro-bar-row">
-              <div class="macro-bar-top">
-                <span class="macro-bar-name"><span class="dot f"></span> Grasas <span id="pct-f-lbl" class="tabular" style="color: var(--ink-muted); font-weight: 500;">(0%)</span></span>
-                <span class="macro-bar-nums tabular"><strong id="total-f">0 g</strong> / <span id="goal-f-lbl">65 g</span></span>
-              </div>
-              <div class="progress-track"><div class="progress-fill f" id="prog-f"></div></div>
-            </div>
-          </div>
-
-          <div class="summary-meta-footer">
-            <span>Guardado automático en tu dispositivo</span>
-            <button type="button" class="link-btn" id="jump-to-goals-btn">Editar metas</button>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ==================== VISTA 2: COMPARAR COMIDA X vs Y ==================== -->
-    <section id="view-compare" class="view-panel" role="tabpanel" aria-labelledby="tab-compare" hidden>
-      <div class="hero">
-        <h2 style="margin:0; font-family: var(--font-display); font-size: clamp(1.5rem, 2.8vw, 2rem); letter-spacing: -0.02em;">Comparar Comida X vs Comida Y</h2>
-        <p class="hero-sub">Elige dos comidas y sus gramos para comparar calorías, proteínas, carbohidratos, grasas y fibra cara a cara.</p>
-      </div>
-
-      <div class="compare-grid">
-        <div class="panel-card compare-picker">
-          <label class="compare-picker-label" for="compare-input-a">Comida X</label>
-          <div class="compare-input-row">
-            <input type="text" id="compare-input-a" class="field-input" placeholder="Buscar comida X..." autocomplete="off" />
-            <input type="number" id="compare-grams-a" class="field-input compare-grams-input tabular" min="1" value="150" aria-label="Gramos Comida X" />
-          </div>
-          <div class="compare-dropdown" id="compare-drop-a" hidden></div>
-          <div class="compare-selected-box" id="compare-card-a"></div>
-        </div>
-
-        <div class="panel-card compare-picker">
-          <label class="compare-picker-label" for="compare-input-b">Comida Y</label>
-          <div class="compare-input-row">
-            <input type="text" id="compare-input-b" class="field-input" placeholder="Buscar comida Y..." autocomplete="off" />
-            <input type="number" id="compare-grams-b" class="field-input compare-grams-input tabular" min="1" value="150" aria-label="Gramos Comida Y" />
-          </div>
-          <div class="compare-dropdown" id="compare-drop-b" hidden></div>
-          <div class="compare-selected-box" id="compare-card-b"></div>
-        </div>
-      </div>
-
-      <div class="panel-card compare-bars-card" id="compare-bars-output"></div>
-    </section>
-
-    <!-- ==================== VISTA 3: MIS ALIMENTOS PERSONALIZADOS ==================== -->
-    <section id="view-custom" class="view-panel" role="tabpanel" aria-labelledby="tab-custom" hidden>
-      <div class="hero">
-        <h2 style="margin:0; font-family: var(--font-display); font-size: clamp(1.5rem, 2.8vw, 2rem); letter-spacing: -0.02em;">Mis alimentos personalizados</h2>
-        <p class="hero-sub">Guarda tus recetas caseras o productos locales favoritos para encontrarlos al instante en el buscador.</p>
-      </div>
-
-      <div class="two-col-settings">
-        <form class="panel-card" id="custom-food-form">
-          <h3 class="panel-title" style="margin-bottom: 14px;">Crear nuevo alimento</h3>
-          <div class="form-grid">
-            <div class="form-field full">
-              <label for="cf-name">Nombre del alimento o receta</label>
-              <input type="text" id="cf-name" class="field-input" placeholder="Ej: Panqueques caseros de avena" required />
-            </div>
-            <div class="form-field">
-              <label for="cf-serving-g">Porción de referencia (g / ml)</label>
-              <input type="number" id="cf-serving-g" class="field-input tabular" min="1" step="any" value="100" required />
-            </div>
-            <div class="form-field">
-              <label for="cf-serving-label">Nombre de porción (opcional)</label>
-              <input type="text" id="cf-serving-label" class="field-input" placeholder="Ej: 1 porción, 1 scoop" />
-            </div>
-            <div class="form-field">
-              <label for="cf-kcal">Calorías (kcal)</label>
-              <input type="number" id="cf-kcal" class="field-input tabular" min="0" step="any" placeholder="Auto si se deja vacío" />
-            </div>
-            <div class="form-field">
-              <label for="cf-p">Proteínas (g)</label>
-              <input type="number" id="cf-p" class="field-input tabular" min="0" step="0.1" value="0" required />
-            </div>
-            <div class="form-field">
-              <label for="cf-c">Carbohidratos (g)</label>
-              <input type="number" id="cf-c" class="field-input tabular" min="0" step="0.1" value="0" required />
-            </div>
-            <div class="form-field">
-              <label for="cf-f">Grasas (g)</label>
-              <input type="number" id="cf-f" class="field-input tabular" min="0" step="0.1" value="0" required />
-            </div>
-            <div class="form-field">
-              <label for="cf-fiber">Fibra (g, opcional)</label>
-              <input type="number" id="cf-fiber" class="field-input tabular" min="0" step="0.1" value="0" />
-            </div>
-          </div>
-          <div style="margin-top: 16px;">
-            <button type="submit" class="btn-primary" id="cf-save-btn">Guardar alimento</button>
-          </div>
-        </form>
-
-        <div style="display: flex; flex-direction: column; gap: 20px;">
-          <div class="panel-card">
-            <div class="panel-header">
-              <h3 class="panel-title">Guardados en tu dispositivo</h3>
-              <span class="panel-count tabular" id="custom-count-badge">0</span>
-            </div>
-            <div class="custom-food-list" id="custom-foods-list"></div>
-          </div>
-
-          <div class="panel-card">
-            <h3 class="panel-title" style="margin-bottom: 6px;">Respaldo entre dispositivos</h3>
-            <p style="margin: 0 0 14px; font-size: 0.86rem; color: var(--ink-secondary);">Exporta tu historial, metas y alimentos personalizados como archivo JSON o impórtalos en otro celular o PC.</p>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button type="button" class="btn-secondary" id="export-backup-btn">Exportar respaldo (.json)</button>
-              <label class="btn-secondary" style="cursor: pointer;">
-                Importar respaldo
-                <input type="file" id="import-backup-input" accept="application/json" hidden />
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== VISTA 4: OBJETIVOS DIARIOS ==================== -->
-    <section id="view-goals" class="view-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
-      <div class="hero">
-        <h2 style="margin:0; font-family: var(--font-display); font-size: clamp(1.5rem, 2.8vw, 2rem); letter-spacing: -0.02em;">Tus objetivos diarios</h2>
-        <p class="hero-sub">Define tus metas manuales o calcula una recomendación personalizada según tus datos y objetivo físico.</p>
-      </div>
-
-      <div class="two-col-settings">
-        <form class="panel-card" id="manual-goals-form">
-          <h3 class="panel-title" style="margin-bottom: 14px;">Metas activas</h3>
-          <div class="form-grid">
-            <div class="form-field">
-              <label for="goal-kcal-input">Calorías diarias (kcal)</label>
-              <input type="number" id="goal-kcal-input" class="field-input tabular" min="800" max="8000" required />
-            </div>
-            <div class="form-field">
-              <label for="goal-p-input">Proteínas (g)</label>
-              <input type="number" id="goal-p-input" class="field-input tabular" min="20" max="450" required />
-            </div>
-            <div class="form-field">
-              <label for="goal-c-input">Carbohidratos (g)</label>
-              <input type="number" id="goal-c-input" class="field-input tabular" min="0" max="900" required />
-            </div>
-            <div class="form-field">
-              <label for="goal-f-input">Grasas (g)</label>
-              <input type="number" id="goal-f-input" class="field-input tabular" min="15" max="250" required />
-            </div>
-          </div>
-          <div style="margin-top: 16px;">
-            <button type="submit" class="btn-primary" id="save-goals-btn">Guardar objetivos</button>
-          </div>
-        </form>
-
-        <form class="panel-card" id="tdee-calc-form">
-          <h3 class="panel-title" style="margin-bottom: 14px;">Calculadora automática (Mifflin-St Jeor)</h3>
-          <div class="form-grid">
-            <div class="form-field">
-              <label for="tdee-sex">Sexo</label>
-              <select id="tdee-sex" class="field-input">
-                <option value="male">Masculino</option>
-                <option value="female">Femenino</option>
+          <div class="catalog-toolbar">
+            <div class="catalog-search-row">
+              <input type="text" id="catalog-search-input" class="field-input" style="flex:1; min-width:220px;" placeholder="Filtrar catálogo (ej: pollo, fruta, ceviche, avena)..." />
+              <select id="catalog-sort-select" class="field-input" style="width:auto; min-width:190px;" aria-label="Ordenar alimentos">
+                <option value="default">Orden: Destacados</option>
+                <option value="protein-desc">Más proteína</option>
+                <option value="kcal-asc">Menos calorías</option>
+                <option value="fiber-desc">Más fibra</option>
+                <option value="name-asc">Alfabético (A–Z)</option>
               </select>
             </div>
-            <div class="form-field">
-              <label for="tdee-age">Edad (años)</label>
-              <input type="number" id="tdee-age" class="field-input tabular" min="14" max="95" value="26" />
-            </div>
-            <div class="form-field">
-              <label for="tdee-weight">Peso (kg)</label>
-              <input type="number" id="tdee-weight" class="field-input tabular" min="35" max="220" step="0.5" value="72" />
-            </div>
-            <div class="form-field">
-              <label for="tdee-height">Estatura (cm)</label>
-              <input type="number" id="tdee-height" class="field-input tabular" min="130" max="230" value="174" />
-            </div>
-            <div class="form-field full">
-              <label for="tdee-activity">Nivel de actividad</label>
-              <select id="tdee-activity" class="field-input">
-                <option value="1.2">Sedentario (poco o nada de ejercicio)</option>
-                <option value="1.375">Ligero (1–3 días por semana)</option>
-                <option value="1.55" selected>Moderado (3–5 días por semana)</option>
-                <option value="1.725">Activo (6–7 días por semana)</option>
-                <option value="1.9">Muy activo (doble entrenamiento / trabajo físico)</option>
-              </select>
-            </div>
-            <div class="form-field full">
-              <label for="tdee-goal">Objetivo</label>
-              <select id="tdee-goal" class="field-input">
-                <option value="cut">Definición / perder grasa (−18%)</option>
-                <option value="maintain" selected>Mantener peso</option>
-                <option value="bulk">Ganar masa muscular (+12%)</option>
-              </select>
+
+            <div class="catalog-pills-row" id="catalog-cat-pills"></div>
+
+            <div class="catalog-pills-row" id="catalog-smart-pills">
+              <button type="button" class="smart-filter-pill" data-smart="high-protein">Alta proteína (≥15g)</button>
+              <button type="button" class="smart-filter-pill" data-smart="low-kcal">Ligero (≤100 kcal)</button>
+              <button type="button" class="smart-filter-pill" data-smart="high-fiber">Rico en fibra (≥4g)</button>
+              <button type="button" class="smart-filter-pill" data-smart="low-carb">Bajo en carbs (≤5g)</button>
             </div>
           </div>
-          <div style="margin-top: 16px;">
-            <button type="submit" class="btn-secondary" id="calc-tdee-btn">Calcular y aplicar metas</button>
+
+          <div class="catalog-grid" id="catalog-grid"></div>
+        </section>
+
+        <!-- ==================== VISTA 3: COMPARAR COMIDA X vs Y ==================== -->
+        <section id="view-compare" class="view-panel" role="tabpanel" aria-labelledby="tab-compare" hidden>
+          <div class="page-header">
+            <h2>Comparar Comida X vs Comida Y</h2>
+            <p>Enfrenta dos comidas con los gramos exactos y descubre cuál aporta más proteína, fibra o menos calorías.</p>
           </div>
-        </form>
-      </div>
-    </section>
-  </main>
+
+          <div class="compare-presets-row" id="compare-presets-row"></div>
+
+          <div class="compare-grid">
+            <div class="panel-card compare-picker">
+              <label class="compare-picker-label" for="compare-input-a">Comida X</label>
+              <div class="compare-input-row">
+                <input type="text" id="compare-input-a" class="field-input" placeholder="Buscar comida X..." autocomplete="off" />
+                <input type="number" id="compare-grams-a" class="field-input compare-grams-input tabular" min="1" value="150" aria-label="Gramos Comida X" />
+              </div>
+              <div class="compare-dropdown" id="compare-drop-a" hidden></div>
+              <div class="compare-selected-box" id="compare-card-a"></div>
+            </div>
+
+            <button type="button" class="swap-btn" id="compare-swap-btn" title="Intercambiar Comida X e Y" aria-label="Intercambiar Comida X e Y">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+            </button>
+
+            <div class="panel-card compare-picker">
+              <label class="compare-picker-label" for="compare-input-b">Comida Y</label>
+              <div class="compare-input-row">
+                <input type="text" id="compare-input-b" class="field-input" placeholder="Buscar comida Y..." autocomplete="off" />
+                <input type="number" id="compare-grams-b" class="field-input compare-grams-input tabular" min="1" value="150" aria-label="Gramos Comida Y" />
+              </div>
+              <div class="compare-dropdown" id="compare-drop-b" hidden></div>
+              <div class="compare-selected-box" id="compare-card-b"></div>
+            </div>
+          </div>
+
+          <div class="panel-card compare-bars-card" id="compare-bars-output"></div>
+        </section>
+
+        <!-- ==================== VISTA 4: MIS ALIMENTOS ==================== -->
+        <section id="view-custom" class="view-panel" role="tabpanel" aria-labelledby="tab-custom" hidden>
+          <div class="page-header">
+            <h2>Mis alimentos y recetas</h2>
+            <p>Guarda tus preparaciones caseras o suplementos locales para encontrarlos siempre en tu buscador.</p>
+          </div>
+
+          <div class="two-col-settings">
+            <form class="panel-card" id="custom-food-form">
+              <h3 class="panel-title" style="margin-bottom: 14px;">Crear alimento personalizado</h3>
+              <div class="form-grid">
+                <div class="form-field full">
+                  <label for="cf-name">Nombre del alimento o receta</label>
+                  <input type="text" id="cf-name" class="field-input" placeholder="Ej: Bowl de avena proteica casero" required />
+                </div>
+                <div class="form-field">
+                  <label for="cf-serving-g">Porción de referencia (g / ml)</label>
+                  <input type="number" id="cf-serving-g" class="field-input tabular" min="1" step="any" value="100" required />
+                </div>
+                <div class="form-field">
+                  <label for="cf-serving-label">Nombre de porción (opcional)</label>
+                  <input type="text" id="cf-serving-label" class="field-input" placeholder="Ej: 1 bowl, 1 scoop" />
+                </div>
+                <div class="form-field">
+                  <label for="cf-kcal">Calorías (kcal)</label>
+                  <input type="number" id="cf-kcal" class="field-input tabular" min="0" step="any" placeholder="Auto si se deja vacío" />
+                </div>
+                <div class="form-field">
+                  <label for="cf-p">Proteínas (g)</label>
+                  <input type="number" id="cf-p" class="field-input tabular" min="0" step="0.1" value="0" required />
+                </div>
+                <div class="form-field">
+                  <label for="cf-c">Carbohidratos (g)</label>
+                  <input type="number" id="cf-c" class="field-input tabular" min="0" step="0.1" value="0" required />
+                </div>
+                <div class="form-field">
+                  <label for="cf-f">Grasas (g)</label>
+                  <input type="number" id="cf-f" class="field-input tabular" min="0" step="0.1" value="0" required />
+                </div>
+                <div class="form-field">
+                  <label for="cf-fiber">Fibra (g, opcional)</label>
+                  <input type="number" id="cf-fiber" class="field-input tabular" min="0" step="0.1" value="0" />
+                </div>
+              </div>
+              <div style="margin-top: 16px;">
+                <button type="submit" class="btn-primary" id="cf-save-btn">Guardar alimento</button>
+              </div>
+            </form>
+
+            <div style="display:flex; flex-direction:column; gap:18px;">
+              <div class="panel-card">
+                <div class="panel-header">
+                  <h3 class="panel-title">Guardados en este dispositivo</h3>
+                  <span class="panel-count tabular" id="custom-count-badge">0</span>
+                </div>
+                <div class="custom-food-list" id="custom-foods-list"></div>
+              </div>
+
+              <div class="panel-card">
+                <h3 class="panel-title" style="margin-bottom: 6px;">Respaldo entre dispositivos</h3>
+                <p style="margin:0 0 14px; font-size:0.86rem; color:var(--ink-secondary);">Exporta tu historial, agua, metas y recetas en un archivo JSON para llevarlos a otro teléfono o PC.</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="button" class="btn-secondary" id="export-backup-btn">Exportar respaldo (.json)</button>
+                  <label class="btn-secondary" style="cursor:pointer;">
+                    Importar respaldo
+                    <input type="file" id="import-backup-input" accept="application/json" hidden />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VISTA 5: OBJETIVOS ==================== -->
+        <section id="view-goals" class="view-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
+          <div class="page-header">
+            <h2>Tus objetivos diarios</h2>
+            <p>Aplica un reparto de macros predefinido, ajústalo manualmente o calcúlalo con Mifflin-St Jeor.</p>
+          </div>
+
+          <div class="section-micro-head">
+            <span class="section-micro-title">Perfiles rápidos de macros (sobre tus calorías actuales)</span>
+          </div>
+          <div class="macro-splits-grid" id="macro-splits-grid"></div>
+
+          <div class="two-col-settings">
+            <form class="panel-card" id="manual-goals-form">
+              <h3 class="panel-title" style="margin-bottom: 14px;">Metas activas</h3>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="goal-kcal-input">Calorías diarias (kcal)</label>
+                  <input type="number" id="goal-kcal-input" class="field-input tabular" min="800" max="8000" required />
+                </div>
+                <div class="form-field">
+                  <label for="goal-p-input">Proteínas (g)</label>
+                  <input type="number" id="goal-p-input" class="field-input tabular" min="20" max="450" required />
+                </div>
+                <div class="form-field">
+                  <label for="goal-c-input">Carbohidratos (g)</label>
+                  <input type="number" id="goal-c-input" class="field-input tabular" min="0" max="900" required />
+                </div>
+                <div class="form-field">
+                  <label for="goal-f-input">Grasas (g)</label>
+                  <input type="number" id="goal-f-input" class="field-input tabular" min="15" max="250" required />
+                </div>
+                <div class="form-field full">
+                  <label for="goal-water-input">Meta de hidratación diaria (ml)</label>
+                  <input type="number" id="goal-water-input" class="field-input tabular" min="500" max="6000" step="250" value="2000" required />
+                </div>
+              </div>
+              <div style="margin-top: 16px;">
+                <button type="submit" class="btn-primary" id="save-goals-btn">Guardar objetivos</button>
+              </div>
+            </form>
+
+            <form class="panel-card" id="tdee-calc-form">
+              <h3 class="panel-title" style="margin-bottom: 14px;">Calculadora automática (Mifflin-St Jeor)</h3>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="tdee-sex">Sexo</label>
+                  <select id="tdee-sex" class="field-input">
+                    <option value="male">Masculino</option>
+                    <option value="female">Femenino</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="tdee-age">Edad (años)</label>
+                  <input type="number" id="tdee-age" class="field-input tabular" min="14" max="95" value="26" />
+                </div>
+                <div class="form-field">
+                  <label for="tdee-weight">Peso (kg)</label>
+                  <input type="number" id="tdee-weight" class="field-input tabular" min="35" max="220" step="0.5" value="72" />
+                </div>
+                <div class="form-field">
+                  <label for="tdee-height">Estatura (cm)</label>
+                  <input type="number" id="tdee-height" class="field-input tabular" min="130" max="230" value="174" />
+                </div>
+                <div class="form-field full">
+                  <label for="tdee-activity">Nivel de actividad</label>
+                  <select id="tdee-activity" class="field-input">
+                    <option value="1.2">Sedentario (poco o nada de ejercicio)</option>
+                    <option value="1.375">Ligero (1–3 días por semana)</option>
+                    <option value="1.55" selected>Moderado (3–5 días por semana)</option>
+                    <option value="1.725">Activo (6–7 días por semana)</option>
+                    <option value="1.9">Muy activo (doble entrenamiento / trabajo físico)</option>
+                  </select>
+                </div>
+                <div class="form-field full">
+                  <label for="tdee-goal">Objetivo</label>
+                  <select id="tdee-goal" class="field-input">
+                    <option value="cut">Definición / perder grasa (−18%)</option>
+                    <option value="maintain" selected>Mantener peso</option>
+                    <option value="bulk">Ganar masa muscular (+12%)</option>
+                  </select>
+                </div>
+              </div>
+              <div style="margin-top: 16px;">
+                <button type="submit" class="btn-secondary" id="calc-tdee-btn">Calcular y aplicar metas</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <footer class="site-footer">
+          <span>MacroVivo · Diario nutricional autónomo en la nube</span>
+          <span>
+            Datos referenciales de <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> y
+            <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> (ODbL).
+          </span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Barra de navegación inferior fija en móvil (estilo app nativa) -->
+  <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
+    <button type="button" class="mob-nav-btn" data-view="calc" aria-selected="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>Diario</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="explore" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span>Explorar</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="compare" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      <span>Comparar</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="custom" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <span>Míos</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="goals" aria-selected="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      <span>Metas</span>
+    </button>
+  </nav>
 
   <!-- Modal: Entrada rápida múltiple -->
   <div class="modal-backdrop" id="batch-modal" role="dialog" aria-modal="true" aria-labelledby="batch-modal-title" hidden>
@@ -473,41 +684,27 @@
       <div class="modal-head">
         <h2 id="batch-modal-title">Agregar varias comidas a la vez</h2>
         <button type="button" class="icon-btn" id="batch-close-btn" aria-label="Cerrar ventana">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <p style="margin: 0 0 12px; font-size: 0.86rem; color: var(--ink-secondary);">
+      <p style="margin: 0 0 12px; font-size: 0.85rem; color: var(--ink-secondary);">
         Escribe una comida por línea (con cantidad y unidad si quieres). Las calcularemos todas de golpe:
       </p>
-      <textarea id="batch-textarea" class="batch-textarea" placeholder="Ejemplo:&#10;200g pechuga de pollo&#10;1 taza arroz blanco&#10;1/2 palta&#10;1 manzana"></textarea>
+      <textarea id="batch-textarea" class="batch-textarea" placeholder="Ejemplo:&#10;200g pechuga de pollo&#10;1 taza arroz blanco&#10;1/2 palta&#10;2 huevos"></textarea>
       <div class="batch-preview" id="batch-preview"></div>
       <div class="modal-actions">
-        <select id="batch-meal-select" class="meal-select" aria-label="Comida para todos">
+        <select id="batch-meal-select" class="meal-select" aria-label="Comida destino">
           <option value="desayuno">Desayuno</option>
           <option value="almuerzo" selected>Almuerzo</option>
           <option value="cena">Cena</option>
-          <option value="snack">Snack</option>
+          <option value="snack">Snacks</option>
         </select>
         <button type="button" class="btn-primary" id="batch-confirm-btn">Agregar todo</button>
       </div>
     </div>
   </div>
 
-  <!-- Barra móvil flotante con resumen en vivo -->
-  <button type="button" class="mobile-summary-bar tabular" id="mobile-summary-bar" hidden>
-    <span id="mobile-summary-text">0 kcal · P 0g · C 0g · G 0g</span>
-    <span style="opacity: 0.8;">Ver resumen ↓</span>
-  </button>
-
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <footer class="site-footer">
-    <span>MacroVivo · Calculadora nutricional autónoma en la nube</span>
-    <span>
-      Datos referenciales de <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> y
-      <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> (ODbL).
-    </span>
-  </footer>
 
   <script type="module" src="./js/app.js"></script>
 </body>

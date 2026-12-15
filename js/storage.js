@@ -1,5 +1,6 @@
 const KEYS = {
   LOGS: 'macrovivo_logs_v1',
+  WATER: 'macrovivo_water_v1',
   CUSTOM_FOODS: 'macrovivo_custom_foods_v1',
   GOALS: 'macrovivo_goals_v1',
   THEME: 'macrovivo_theme_v1'
@@ -9,25 +10,31 @@ export const DEFAULT_GOALS = {
   kcal: 2100,
   p: 140,
   c: 230,
-  f: 65
+  f: 65,
+  waterMl: 2000
 };
 
 export function getTodayKey() {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+  return toDateKey(d);
+}
+
+export function toDateKey(dt) {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
 
-export function shiftDateKey(dateKey, deltaDays) {
+export function parseDateKey(dateKey) {
   const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
+  return new Date(y, m - 1, d);
+}
+
+export function shiftDateKey(dateKey, deltaDays) {
+  const dt = parseDateKey(dateKey);
   dt.setDate(dt.getDate() + deltaDays);
-  const yy = dt.getFullYear();
-  const mm = String(dt.getMonth() + 1).padStart(2, '0');
-  const dd = String(dt.getDate()).padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
+  return toDateKey(dt);
 }
 
 export function formatFriendlyDate(dateKey) {
@@ -35,9 +42,64 @@ export function formatFriendlyDate(dateKey) {
   if (dateKey === today) return 'Hoy';
   if (dateKey === shiftDateKey(today, -1)) return 'Ayer';
   if (dateKey === shiftDateKey(today, 1)) return 'Mañana';
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
+  const dt = parseDateKey(dateKey);
   return dt.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+export function formatLongDate(dateKey) {
+  const dt = parseDateKey(dateKey);
+  const str = dt.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+/**
+ * Devuelve los 7 días centrados alrededor de la semana de `anchorDateKey`
+ * (por defecto últimos 6 días hasta `anchorDateKey`, o la semana Lun-Dom).
+ */
+export function getWeekStrip(anchorDateKey) {
+  const dt = parseDateKey(anchorDateKey);
+  const dayOfWeek = (dt.getDay() + 6) % 7; // 0 = Lunes ... 6 = Domingo
+  const monday = new Date(dt);
+  monday.setDate(dt.getDate() - dayOfWeek);
+
+  const letters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const cur = new Date(monday);
+    cur.setDate(monday.getDate() + i);
+    days.push({
+      key: toDateKey(cur),
+      letter: letters[i],
+      dayNum: cur.getDate()
+    });
+  }
+  return days;
+}
+
+export function getLastNDays(anchorDateKey, n = 7) {
+  const days = [];
+  const shortDays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  for (let i = n - 1; i >= 0; i--) {
+    const k = shiftDateKey(anchorDateKey, -i);
+    const dt = parseDateKey(k);
+    days.push({
+      key: k,
+      shortLabel: shortDays[dt.getDay()],
+      dayNum: dt.getDate()
+    });
+  }
+  return days;
+}
+
+export function computeStreak(logs) {
+  const today = getTodayKey();
+  let streak = 0;
+  let cursor = (logs[today]?.length || 0) > 0 ? today : shiftDateKey(today, -1);
+  while ((logs[cursor]?.length || 0) > 0) {
+    streak++;
+    cursor = shiftDateKey(cursor, -1);
+  }
+  return streak;
 }
 
 function safeRead(key, fallback) {
@@ -53,7 +115,7 @@ function safeWrite(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore quota / private mode errors gracefully
+    // Ignore private mode / quota errors
   }
 }
 
@@ -63,6 +125,14 @@ export function loadAllLogs() {
 
 export function saveAllLogs(logs) {
   safeWrite(KEYS.LOGS, logs);
+}
+
+export function loadAllWater() {
+  return safeRead(KEYS.WATER, {});
+}
+
+export function saveAllWater(waterMap) {
+  safeWrite(KEYS.WATER, waterMap);
 }
 
 export function loadCustomFoods() {
@@ -101,9 +171,10 @@ export function saveTheme(theme) {
 export function exportBackupData() {
   return JSON.stringify({
     app: 'MacroVivo',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     logs: loadAllLogs(),
+    water: loadAllWater(),
     customFoods: loadCustomFoods(),
     goals: loadGoals()
   }, null, 2);
@@ -114,14 +185,9 @@ export function importBackupData(jsonText) {
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('Archivo de respaldo no válido.');
   }
-  if (parsed.logs && typeof parsed.logs === 'object') {
-    saveAllLogs(parsed.logs);
-  }
-  if (Array.isArray(parsed.customFoods)) {
-    saveCustomFoods(parsed.customFoods);
-  }
-  if (parsed.goals && typeof parsed.goals === 'object') {
-    saveGoals({ ...DEFAULT_GOALS, ...parsed.goals });
-  }
+  if (parsed.logs && typeof parsed.logs === 'object') saveAllLogs(parsed.logs);
+  if (parsed.water && typeof parsed.water === 'object') saveAllWater(parsed.water);
+  if (Array.isArray(parsed.customFoods)) saveCustomFoods(parsed.customFoods);
+  if (parsed.goals && typeof parsed.goals === 'object') saveGoals({ ...DEFAULT_GOALS, ...parsed.goals });
   return true;
 }

@@ -1,4 +1,4 @@
-import { FOODS_DB } from '../data/foods.js';
+import { FOODS_DB, FOOD_CATEGORIES } from '../data/foods.js';
 import {
   parseQueryInput,
   resolveServing,
@@ -12,8 +12,14 @@ import {
   getTodayKey,
   shiftDateKey,
   formatFriendlyDate,
+  formatLongDate,
+  getWeekStrip,
+  getLastNDays,
+  computeStreak,
   loadAllLogs,
   saveAllLogs,
+  loadAllWater,
+  saveAllWater,
   loadCustomFoods,
   saveCustomFoods,
   loadGoals,
@@ -23,21 +29,35 @@ import {
   exportBackupData,
   importBackupData
 } from './storage.js';
+import {
+  MEAL_META,
+  getCategoryMeta,
+  getQualityTags,
+  MEAL_COMBOS,
+  COMPARE_PRESETS,
+  MACRO_SPLITS
+} from './presets.js';
 
-const MEAL_LABELS = {
-  desayuno: 'Desayuno',
-  almuerzo: 'Almuerzo',
-  cena: 'Cena',
-  snack: 'Snack'
-};
+const MEAL_ORDER = ['desayuno', 'almuerzo', 'cena', 'snack'];
+const MAIN_ARC_LEN = 263.9;  // 270 deg of r=56 circle
+const MINI_RING_LEN = 2 * Math.PI * 26; // ~163.36
 
-const DONUT_CIRCUMFERENCE = 2 * Math.PI * 48; // r = 48 -> ~301.59
+function getDefaultMealForHour() {
+  const h = new Date().getHours();
+  if (h < 11) return 'desayuno';
+  if (h < 16) return 'almuerzo';
+  if (h < 19) return 'snack';
+  return 'cena';
+}
 
 const state = {
   view: 'calc',
   dateKey: getTodayKey(),
-  mealFilter: 'all',
+  targetMeal: getDefaultMealForHour(),
+  ringShowConsumed: false,
+
   logs: loadAllLogs(),
+  water: loadAllWater(),
   customFoods: loadCustomFoods(),
   goals: loadGoals(),
   theme: loadTheme(),
@@ -53,7 +73,13 @@ const state = {
   cloudDebounce: null,
 
   // Inspector de alimento activo
-  inspector: null, // { food, qty, unitLabel, unitGrams, grams }
+  inspector: null, // { food, qty, unitLabel, unitGrams, grams, meal }
+
+  // Catálogo Explorar
+  catalogQuery: '',
+  catalogCat: 'all',
+  catalogSmart: null,
+  catalogSort: 'default',
 
   // Comparador Comida X vs Comida Y
   compareA: { food: FOODS_DB.find(f => f.id === 'pechuga-pollo-cocida') || FOODS_DB[0], grams: 150 },
@@ -94,43 +120,210 @@ function showToast(message) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
-function getDefaultMealForHour() {
-  const h = new Date().getHours();
-  if (h < 11) return 'desayuno';
-  if (h < 16) return 'almuerzo';
-  if (h < 19) return 'snack';
-  return 'cena';
+function renderCatAvatar(cat) {
+  const meta = getCategoryMeta(cat);
+  return `<span class="cat-avatar" style="background:${meta.soft}; color:${meta.color};" aria-hidden="true">${meta.icon}</span>`;
+}
+
+function getDayTotals(dateKey) {
+  const entries = state.logs[dateKey] || [];
+  return entries.reduce((acc, entry) => {
+    const m = computeMacros(entry.food, entry.grams);
+    acc.kcal += m.kcal;
+    acc.p += m.p;
+    acc.c += m.c;
+    acc.f += m.f;
+    acc.fiber += m.fiber;
+    acc.sugar += m.sugar;
+    return acc;
+  }, { kcal: 0, p: 0, c: 0, f: 0, fiber: 0, sugar: 0 });
 }
 
 /* ==========================================================================
-   Tema claro / oscuro y navegación de vistas
+   Tema claro/oscuro y navegación de vistas (Desktop Sidebar + Mobile Bottom)
    ========================================================================== */
 
 function applyTheme(theme) {
   state.theme = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', state.theme);
   saveTheme(state.theme);
-  $('theme-icon-sun').toggleAttribute('hidden', state.theme !== 'dark');
-  $('theme-icon-moon').toggleAttribute('hidden', state.theme === 'dark');
+
+  const isDark = state.theme === 'dark';
+  $('theme-icon-sun').toggleAttribute('hidden', !isDark);
+  $('theme-icon-moon').toggleAttribute('hidden', isDark);
+  $('theme-icon-sun-mob').toggleAttribute('hidden', !isDark);
+  $('theme-icon-moon-mob').toggleAttribute('hidden', isDark);
+  $('theme-toggle-label').textContent = isDark ? 'Modo claro' : 'Modo oscuro';
 }
 
 function switchView(viewName) {
   state.view = viewName;
-  document.querySelectorAll('.nav-tab').forEach(btn => {
+  document.querySelectorAll('[data-view]').forEach(btn => {
     btn.setAttribute('aria-selected', btn.dataset.view === viewName ? 'true' : 'false');
   });
   document.querySelectorAll('.view-panel').forEach(panel => {
     panel.hidden = panel.id !== `view-${viewName}`;
   });
 
+  if (viewName === 'explore') renderCatalog();
   if (viewName === 'compare') renderCompare();
   if (viewName === 'custom') renderCustomFoods();
-  if (viewName === 'goals') syncGoalsForm();
-  updateMobileSummaryVisibility();
+  if (viewName === 'goals') {
+    syncGoalsForm();
+    renderMacroSplitPresets();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function setTargetMeal(mealId) {
+  if (!MEAL_META[mealId]) return;
+  state.targetMeal = mealId;
+  $('search-target-pill').textContent = MEAL_META[mealId].label;
+  $('batch-meal-select').value = mealId;
 }
 
 /* ==========================================================================
-   Búsqueda principal (Instantánea local + Nube Open Food Facts)
+   Hero Energético: Franja 7 Días + Medidor Radial + 3 Anillos de Macros
+   ========================================================================== */
+
+function renderWeekStrip() {
+  const days = getWeekStrip(state.dateKey);
+  const strip = $('week-strip');
+  strip.innerHTML = `
+    <button type="button" class="week-nav-btn" data-week-shift="-7" aria-label="Semana anterior">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    ${days.map(d => {
+      const isActive = d.key === state.dateKey;
+      const hasLog = (state.logs[d.key]?.length || 0) > 0;
+      return `
+        <button type="button" class="week-day-btn${isActive ? ' active' : ''}${hasLog ? ' has-log' : ''}" data-day-key="${d.key}" aria-label="${formatLongDate(d.key)}">
+          <span class="week-day-letter">${d.letter}</span>
+          <span class="week-day-num tabular">${d.dayNum}</span>
+          <span class="week-day-dot"></span>
+        </button>
+      `;
+    }).join('')}
+    <button type="button" class="week-nav-btn" data-week-shift="7" aria-label="Semana siguiente">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  `;
+}
+
+function renderHeroEnergy(totals) {
+  const g = state.goals;
+  const kcal = Math.round(totals.kcal);
+  const remaining = g.kcal - kcal;
+  const isOver = remaining < 0;
+
+  $('hero-long-date').textContent = formatLongDate(state.dateKey);
+  $('current-date-label').textContent = formatFriendlyDate(state.dateKey);
+  $('date-picker-input').value = state.dateKey;
+  renderWeekStrip();
+
+  // Medidor radial principal
+  const kcalRatio = g.kcal > 0 ? Math.min(1, kcal / g.kcal) : 0;
+  const arcOffset = MAIN_ARC_LEN * (1 - kcalRatio);
+  const arcEl = $('main-kcal-arc');
+  arcEl.setAttribute('stroke-dashoffset', `${arcOffset.toFixed(1)}`);
+  arcEl.classList.toggle('over', isOver);
+
+  $('hero-consumed-val').textContent = fmtNum(kcal);
+  $('goal-kcal-display').textContent = fmtNum(g.kcal);
+
+  if (state.ringShowConsumed) {
+    $('main-ring-val').textContent = fmtNum(kcal);
+    $('main-ring-lbl').textContent = 'kcal consumidas';
+  } else if (isOver) {
+    $('main-ring-val').textContent = `+${fmtNum(Math.abs(remaining))}`;
+    $('main-ring-lbl').textContent = 'kcal sobre meta';
+  } else {
+    $('main-ring-val').textContent = fmtNum(remaining);
+    $('main-ring-lbl').textContent = 'kcal restantes';
+  }
+
+  // 3 Anillos circulares individuales
+  const updateMacroRing = (key, val, goalVal) => {
+    const pct = goalVal > 0 ? Math.round((val / goalVal) * 100) : 0;
+    const capped = Math.min(1, goalVal > 0 ? val / goalVal : 0);
+    $(`ring-${key}`).setAttribute('stroke-dashoffset', `${(MINI_RING_LEN * (1 - capped)).toFixed(1)}`);
+    $(`ring-${key}-pct`).textContent = `${pct}%`;
+    $(`total-${key}`).textContent = `${fmtGrams(val)}g`;
+    $(`goal-${key}-lbl`).textContent = `${goalVal}g`;
+  };
+
+  updateMacroRing('p', totals.p, g.p);
+  updateMacroRing('c', totals.c, g.c);
+  updateMacroRing('f', totals.f, g.f);
+
+  // Extras y barra lateral
+  $('total-fiber').textContent = `${fmtGrams(totals.fiber)} g`;
+  $('total-sugar').textContent = `${fmtGrams(totals.sugar)} g`;
+
+  const waterMl = state.water[state.dateKey] || 0;
+  const waterGoal = g.waterMl || 2000;
+  $('hero-water-val').textContent = `${(waterMl / 1000).toFixed(2).replace(/\.00$/, '')} / ${(waterGoal / 1000).toFixed(1)} L`;
+
+  // Sidebar live mini card & streak
+  const streak = computeStreak(state.logs);
+  const streakTxt = streak === 1 ? '1 día' : `${streak} días`;
+  $('sidebar-streak').textContent = `Racha: ${streakTxt}`;
+  $('mob-streak-badge').textContent = streakTxt;
+
+  const todayTotals = getDayTotals(getTodayKey());
+  const todayPct = g.kcal > 0 ? Math.min(100, Math.round((todayTotals.kcal / g.kcal) * 100)) : 0;
+  $('sidebar-mini-kcal').innerHTML = `${fmtNum(todayTotals.kcal)} <span>/ ${fmtNum(g.kcal)} kcal</span>`;
+  $('sidebar-mini-bar').style.width = `${todayPct}%`;
+}
+
+/* ==========================================================================
+   Combos Rápidos (1 clic)
+   ========================================================================== */
+
+function renderCombosRail() {
+  const rail = $('combos-rail');
+  rail.innerHTML = MEAL_COMBOS.map(combo => {
+    let kcal = 0, p = 0, c = 0, f = 0;
+    for (const item of combo.items) {
+      const food = FOODS_DB.find(x => x.id === item.id);
+      if (!food) continue;
+      const m = computeMacros(food, item.grams);
+      kcal += m.kcal; p += m.p; c += m.c; f += m.f;
+    }
+    return `
+      <button type="button" class="combo-card" data-combo-id="${combo.id}">
+        <div>
+          <div class="combo-top">
+            <span class="combo-title">${escapeHtml(combo.title)}</span>
+            <span class="combo-plus" aria-hidden="true">+</span>
+          </div>
+          <div class="combo-sub">${escapeHtml(combo.subtitle)}</div>
+        </div>
+        <div class="combo-macros tabular">
+          <span>${fmtNum(kcal)} kcal</span>
+          <span class="macro-pill-inline p">P ${Math.round(p)}g</span>
+          <span class="macro-pill-inline c">C ${Math.round(c)}g</span>
+          <span class="macro-pill-inline f">G ${Math.round(f)}g</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
+function applyCombo(comboId) {
+  const combo = MEAL_COMBOS.find(c => c.id === comboId);
+  if (!combo) return;
+  for (const item of combo.items) {
+    const food = FOODS_DB.find(x => x.id === item.id);
+    if (food) addEntryToDay(food, item.grams, combo.meal, true);
+  }
+  saveAllLogs(state.logs);
+  renderDayWorkspace();
+  showToast(`Combo "${combo.title}" agregado a ${MEAL_META[combo.meal].label}`);
+}
+
+/* ==========================================================================
+   Buscador Spotlight (Instantáneo local + Nube Open Food Facts)
    ========================================================================== */
 
 function getCombinedResults() {
@@ -168,10 +361,11 @@ function handleSearchInput(rawVal) {
 
   if (queryForCloud.length >= 2) {
     state.cloudDebounce = setTimeout(async () => {
+      if (state.inspector || document.activeElement !== $('food-search-input')) return;
       const controller = new AbortController();
       state.cloudAbort = controller;
       const cloudItems = await searchCloudFoods(rawVal, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || state.inspector || document.activeElement !== $('food-search-input')) return;
       state.cloudResults = cloudItems;
       state.cloudLoading = false;
       if (state.highlightIndex === -1 && cloudItems.length > 0) {
@@ -193,22 +387,28 @@ function renderSearchResultRow(food, flatIndex) {
     ? '<span class="source-tag cloud">Nube</span>'
     : food.source === 'custom'
       ? '<span class="source-tag custom">Tuyo</span>'
-      : '<span class="source-tag local">Verificado</span>';
+      : '';
+
+  const qTags = getQualityTags(food).slice(0, 1)
+    .map(t => `<span class="q-tag ${t.cls}">${t.label}</span>`).join('');
 
   const highlightedClass = flatIndex === state.highlightIndex ? ' highlighted' : '';
 
   return `
     <div class="result-item${highlightedClass}" role="option" data-result-idx="${flatIndex}">
-      <div class="result-main" data-action="inspect" data-result-idx="${flatIndex}">
-        <div class="result-title-row">
-          <span class="result-name">${escapeHtml(food.name)}</span>
-          ${sourceBadge}
-        </div>
-        <div class="result-meta tabular">
-          <span>${escapeHtml(unitHint)}</span>
-          <span class="macro-pill-inline p">P ${fmtGrams(macros.p)}g</span>
-          <span class="macro-pill-inline c">C ${fmtGrams(macros.c)}g</span>
-          <span class="macro-pill-inline f">G ${fmtGrams(macros.f)}g</span>
+      <div class="result-left" data-action="inspect" data-result-idx="${flatIndex}">
+        ${renderCatAvatar(food.cat)}
+        <div class="result-main">
+          <div class="result-title-row">
+            <span class="result-name">${escapeHtml(food.name)}</span>
+            ${sourceBadge}${qTags}
+          </div>
+          <div class="result-meta tabular">
+            <span>${escapeHtml(unitHint)}</span>
+            <span class="macro-pill-inline p">P ${fmtGrams(macros.p)}g</span>
+            <span class="macro-pill-inline c">C ${fmtGrams(macros.c)}g</span>
+            <span class="macro-pill-inline f">G ${fmtGrams(macros.f)}g</span>
+          </div>
         </div>
       </div>
       <div class="result-actions">
@@ -264,24 +464,32 @@ function renderSearchResults() {
 }
 
 function closeSearchDropdown() {
+  clearTimeout(state.cloudDebounce);
+  if (state.cloudAbort) {
+    state.cloudAbort.abort();
+    state.cloudAbort = null;
+  }
+  state.cloudLoading = false;
   $('search-results-panel').hidden = true;
   state.highlightIndex = -1;
 }
 
 /* ==========================================================================
-   Tarjeta Inspectora de Alimento (Macros al instante + ajuste de porción)
+   Ficha Inspectora Interactiva (Slider + % Meta Diaria + Etiquetas Calidad)
    ========================================================================== */
 
-function openInspector(food, parsedInput = null) {
+function openInspector(food, parsedInput = null, forcedMeal = null) {
   const serving = resolveServing(food, parsedInput);
   state.inspector = {
     food,
     qty: serving.qty,
     unitLabel: serving.unitLabel,
     unitGrams: serving.unitGrams,
-    grams: serving.grams
+    grams: serving.grams,
+    meal: forcedMeal || state.targetMeal
   };
   closeSearchDropdown();
+  $('food-search-input').blur();
   renderInspector();
   $('inspector-card').hidden = false;
   $('inspector-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -291,33 +499,44 @@ function renderInspector() {
   const ins = state.inspector;
   if (!ins) return;
 
-  const { food, qty, unitLabel, grams } = ins;
+  const { food, qty, unitLabel, grams, meal } = ins;
   const macros = computeMacros(food, grams);
+  const g = state.goals;
+  const catMeta = getCategoryMeta(food.cat);
+
+  const iconEl = $('inspector-cat-icon');
+  iconEl.style.background = catMeta.soft;
+  iconEl.style.color = catMeta.color;
+  iconEl.innerHTML = catMeta.icon;
 
   $('inspector-name').textContent = food.name;
 
-  const sourceText = food.source === 'cloud'
+  const sourceLabel = food.source === 'cloud'
     ? 'Nube · Open Food Facts'
     : food.source === 'custom'
-      ? 'Alimento personalizado'
-      : 'Base nutricional verificada';
-  const baseUnit = food.liquid ? '100 ml' : '100 g';
-  $('inspector-sub').innerHTML = `
-    <span class="source-tag ${food.source || 'local'}">${sourceText}</span>
-    <span class="tabular">Por ${baseUnit}: ${food.kcal} kcal · P ${fmtGrams(food.p)}g · C ${fmtGrams(food.c)}g · G ${fmtGrams(food.f)}g</span>
-  `;
+      ? 'Personalizado'
+      : 'Verificado';
+  const tagsHtml = getQualityTags(food)
+    .map(t => `<span class="q-tag ${t.cls}">${t.label}</span>`).join('');
+  $('inspector-badges').innerHTML = `<span class="source-tag ${food.source || 'local'}">${sourceLabel}</span>${tagsHtml}`;
 
+  const baseLabel = food.liquid ? 'ml' : 'g';
   $('inspector-qty-input').value = Number.isInteger(round1(qty)) ? round1(qty) : round1(qty);
   $('inspector-unit-label').textContent = unitLabel;
+  $('inspector-grams-readout').textContent = `${fmtGrams(grams)} ${baseLabel}`;
 
-  // Botones de porciones rápidas
-  const baseLabel = food.liquid ? 'ml' : 'g';
+  const slider = $('inspector-slider');
+  const maxSlider = Math.max(500, Math.ceil(grams / 50) * 50);
+  slider.max = String(maxSlider);
+  slider.value = String(Math.round(grams));
+
+  // Presets de porción
   const presets = [
     { label: `100 ${baseLabel}`, qty: 100, unitLabel: baseLabel, unitGrams: 1 },
     { label: `150 ${baseLabel}`, qty: 150, unitLabel: baseLabel, unitGrams: 1 },
     { label: `200 ${baseLabel}`, qty: 200, unitLabel: baseLabel, unitGrams: 1 },
     ...(food.units || []).map(u => ({
-      label: `1 ${u.label} (${u.g}${baseLabel})`,
+      label: `${/^\d/.test(u.label) ? u.label : `1 ${u.label}`} (${u.g}${baseLabel})`,
       qty: 1,
       unitLabel: u.label,
       unitGrams: u.g
@@ -325,32 +544,39 @@ function renderInspector() {
   ];
 
   $('inspector-unit-presets').innerHTML = presets.map((p, i) => {
-    const isActive = p.unitLabel === unitLabel && Math.abs(p.unitGrams * p.qty - grams) < 0.2;
+    const isActive = p.unitLabel === unitLabel && Math.abs(p.unitGrams * p.qty - grams) < 0.25;
     return `<button type="button" class="unit-pill${isActive ? ' active' : ''}" data-preset-idx="${i}">${escapeHtml(p.label)}</button>`;
   }).join('');
-
   $('inspector-unit-presets')._presets = presets;
 
-  // Macros calculados
+  // Selector de comida destino
+  document.querySelectorAll('[data-ins-meal]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.insMeal === meal);
+  });
+  $('inspector-add-label').textContent = `Agregar a ${MEAL_META[meal].label}`;
+
+  // Macros & % de tu meta diaria
   $('ins-kcal').textContent = fmtNum(macros.kcal);
   $('ins-p').textContent = `${fmtGrams(macros.p)}g`;
   $('ins-c').textContent = `${fmtGrams(macros.c)}g`;
   $('ins-f').textContent = `${fmtGrams(macros.f)}g`;
 
+  $('ins-kcal-goal').textContent = `${g.kcal > 0 ? Math.round((macros.kcal / g.kcal) * 100) : 0}% meta`;
+  $('ins-p-goal').textContent = `${g.p > 0 ? Math.round((macros.p / g.p) * 100) : 0}% meta`;
+  $('ins-c-goal').textContent = `${g.c > 0 ? Math.round((macros.c / g.c) * 100) : 0}% meta`;
+  $('ins-f-goal').textContent = `${g.f > 0 ? Math.round((macros.f / g.f) * 100) : 0}% meta`;
+
   $('ins-bar-p').style.width = `${macros.pctP}%`;
   $('ins-bar-c').style.width = `${macros.pctC}%`;
   $('ins-bar-f').style.width = `${macros.pctF}%`;
 
-  const totalWeightText = unitLabel === baseLabel
-    ? `${fmtGrams(grams)} ${baseLabel}`
-    : `${fmtGrams(qty)} × ${unitLabel} = ${fmtGrams(grams)} ${baseLabel}`;
-
   $('inspector-extras').innerHTML = `
-    <span><strong>Porción:</strong> ${escapeHtml(totalWeightText)}</span>
     <span><strong>Fibra:</strong> ${fmtGrams(macros.fiber)} g</span>
     <span><strong>Azúcares:</strong> ${fmtGrams(macros.sugar)} g</span>
     <span><strong>Reparto:</strong> ${macros.pctP}% P · ${macros.pctC}% C · ${macros.pctF}% G</span>
   `;
+
+  $('inspector-base-ref').textContent = `Ref. 100 ${baseLabel}: ${food.kcal} kcal · P ${fmtGrams(food.p)}g · C ${fmtGrams(food.c)}g · G ${fmtGrams(food.f)}g`;
 }
 
 function updateInspectorQuantity(newQty) {
@@ -362,22 +588,23 @@ function updateInspectorQuantity(newQty) {
 }
 
 /* ==========================================================================
-   Registro diario (Lista de comidas + Resumen + SVG Donut)
+   4 Tarjetas de Comida (Desayuno, Almuerzo, Cena, Snacks) + Insights
    ========================================================================== */
 
 function getDayEntries(dateKey = state.dateKey) {
   return state.logs[dateKey] || [];
 }
 
-function addEntryToDay(food, grams, meal) {
+function addEntryToDay(food, grams, meal, skipRender = false) {
   const safeGrams = Math.max(1, round1(grams));
-  const targetMeal = meal || $('inspector-meal-select').value || getDefaultMealForHour();
+  const targetMeal = meal || state.targetMeal || getDefaultMealForHour();
   const list = [...getDayEntries()];
   list.push({
     uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     food: {
       id: food.id,
       name: food.name,
+      cat: food.cat || 'platos',
       kcal: food.kcal,
       p: food.p,
       c: food.c,
@@ -385,19 +612,21 @@ function addEntryToDay(food, grams, meal) {
       fiber: food.fiber || 0,
       sugar: food.sugar || 0,
       liquid: !!food.liquid,
-      source: food.source || 'local'
+      source: food.source || 'local',
+      units: food.units || []
     },
     grams: safeGrams,
     meal: targetMeal
   });
   state.logs[state.dateKey] = list;
-  saveAllLogs(state.logs);
-  renderDayWorkspace();
+  if (!skipRender) {
+    saveAllLogs(state.logs);
+    renderDayWorkspace();
+  }
 }
 
 function updateEntryGrams(uid, newGrams) {
-  const list = getDayEntries();
-  const item = list.find(e => e.uid === uid);
+  const item = getDayEntries().find(e => e.uid === uid);
   if (!item) return;
   item.grams = Math.max(1, round1(newGrams));
   saveAllLogs(state.logs);
@@ -411,196 +640,321 @@ function removeEntry(uid) {
   showToast('Comida eliminada');
 }
 
-function loadSampleMeal() {
-  const samples = [
-    { id: 'pechuga-pollo-cocida', grams: 180, meal: 'almuerzo' },
-    { id: 'arroz-blanco-cocido', grams: 160, meal: 'almuerzo' },
-    { id: 'palta-aguacate', grams: 75, meal: 'almuerzo' },
-    { id: 'brocoli', grams: 120, meal: 'almuerzo' }
-  ];
-  for (const s of samples) {
-    const f = FOODS_DB.find(x => x.id === s.id);
-    if (f) addEntryToDay(f, s.grams, s.meal);
-  }
-  showToast('Ejemplo de almuerzo cargado');
-}
+function renderMealCards() {
+  const entries = getDayEntries();
+  const container = $('meals-container');
 
-function renderDateHeader() {
-  $('current-date-label').textContent = formatFriendlyDate(state.dateKey);
-  $('date-picker-input').value = state.dateKey;
-}
+  container.innerHTML = MEAL_ORDER.map(mealId => {
+    const meta = MEAL_META[mealId];
+    const items = entries.filter(e => e.meal === mealId);
+    const suggestedKcal = Math.round(state.goals.kcal * meta.share);
 
-function renderDayWorkspace() {
-  renderDateHeader();
+    let subKcal = 0, subP = 0, subC = 0, subF = 0;
+    for (const e of items) {
+      const m = computeMacros(e.food, e.grams);
+      subKcal += m.kcal; subP += m.p; subC += m.c; subF += m.f;
+    }
 
-  const allDayEntries = getDayEntries();
-  const visibleEntries = state.mealFilter === 'all'
-    ? allDayEntries
-    : allDayEntries.filter(e => e.meal === state.mealFilter);
+    const subLine = items.length > 0
+      ? `<span>${items.length} ${items.length === 1 ? 'alimento' : 'alimentos'}</span>
+         <span class="macro-pill-inline p">P ${fmtGrams(subP)}g</span>
+         <span class="macro-pill-inline c">C ${fmtGrams(subC)}g</span>
+         <span class="macro-pill-inline f">G ${fmtGrams(subF)}g</span>`
+      : `<span>Sugerido ~${fmtNum(suggestedKcal)} kcal · Toca + para agregar</span>`;
 
-  const count = visibleEntries.length;
-  $('entries-count-badge').textContent = count === 1 ? '1 alimento' : `${count} alimentos`;
-  $('summary-scope-label').textContent = state.mealFilter === 'all'
-    ? formatFriendlyDate(state.dateKey)
-    : MEAL_LABELS[state.mealFilter];
-
-  const listEl = $('logged-food-list');
-  $('list-footer-actions').hidden = allDayEntries.length === 0;
-
-  if (visibleEntries.length === 0) {
-    const emptyMsg = allDayEntries.length === 0
-      ? 'Busca arriba cualquier comida (ej. "200g pollo", "2 huevos", "1 palta") y agrégala para ver tus macros acumulados.'
-      : `Aún no agregaste alimentos en ${MEAL_LABELS[state.mealFilter]}.`;
-    listEl.innerHTML = `
-      <div class="empty-log">
-        <h3>${allDayEntries.length === 0 ? 'Tu lista está vacía' : 'Sin comidas en esta sección'}</h3>
-        <p>${escapeHtml(emptyMsg)}</p>
-        ${allDayEntries.length === 0 ? '<button type="button" class="btn-secondary" id="load-sample-btn">Cargar ejemplo de almuerzo</button>' : ''}
-      </div>
-    `;
-  } else {
-    listEl.innerHTML = visibleEntries.map(entry => {
-      const m = computeMacros(entry.food, entry.grams);
-      const unitStr = entry.food.liquid ? 'ml' : 'g';
-      return `
-        <div class="food-entry" data-uid="${entry.uid}">
-          <div>
-            <div class="entry-head">
-              <span class="entry-meal-badge">${MEAL_LABELS[entry.meal] || 'Comida'}</span>
-              <span class="entry-name">${escapeHtml(entry.food.name)}</span>
+    const itemsHtml = items.length > 0 ? `
+      <div class="meal-items-list">
+        ${items.map(entry => {
+          const m = computeMacros(entry.food, entry.grams);
+          const u = entry.food.liquid ? 'ml' : 'g';
+          return `
+            <div class="meal-food-row" data-uid="${entry.uid}">
+              <div class="meal-food-left" data-entry-action="inspect" data-uid="${entry.uid}">
+                ${renderCatAvatar(entry.food.cat)}
+                <div class="meal-food-info">
+                  <div class="entry-name">${escapeHtml(entry.food.name)}</div>
+                  <div class="entry-macros-row tabular">
+                    <span class="entry-kcal">${fmtNum(m.kcal)} kcal</span>
+                    <span class="macro-pill-inline p">P ${fmtGrams(m.p)}g</span>
+                    <span class="macro-pill-inline c">C ${fmtGrams(m.c)}g</span>
+                    <span class="macro-pill-inline f">G ${fmtGrams(m.f)}g</span>
+                  </div>
+                </div>
+              </div>
+              <div class="entry-controls">
+                <div class="entry-gram-box">
+                  <button type="button" class="entry-gram-btn" data-entry-action="dec" data-uid="${entry.uid}" aria-label="Restar 10 gramos">−</button>
+                  <input type="number" class="entry-gram-input tabular" data-entry-action="input" data-uid="${entry.uid}" value="${fmtGrams(entry.grams)}" min="1" step="any" aria-label="Gramos" />
+                  <span class="entry-unit-suffix">${u}</span>
+                  <button type="button" class="entry-gram-btn" data-entry-action="inc" data-uid="${entry.uid}" aria-label="Sumar 10 gramos">+</button>
+                </div>
+                <button type="button" class="entry-remove-btn" data-entry-action="remove" data-uid="${entry.uid}" aria-label="Eliminar alimento">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+              </div>
             </div>
-            <div class="entry-macros-row tabular">
-              <span class="entry-kcal">${fmtNum(m.kcal)} kcal</span>
-              <span class="macro-pill-inline p">P ${fmtGrams(m.p)}g</span>
-              <span class="macro-pill-inline c">C ${fmtGrams(m.c)}g</span>
-              <span class="macro-pill-inline f">G ${fmtGrams(m.f)}g</span>
-              ${m.fiber > 0 ? `<span style="color: var(--ink-muted);">Fib ${fmtGrams(m.fiber)}g</span>` : ''}
+          `;
+        }).join('')}
+      </div>
+    ` : '';
+
+    return `
+      <section class="meal-card" data-meal-section="${mealId}">
+        <div class="meal-card-head">
+          <div class="meal-head-left">
+            <span class="meal-icon-box ${meta.tint}" aria-hidden="true">${meta.icon}</span>
+            <div class="meal-title-wrap">
+              <h2 class="meal-title">${meta.label}</h2>
+              <div class="meal-sub-line tabular">${subLine}</div>
             </div>
           </div>
-
-          <div class="entry-controls">
-            <div class="entry-gram-box">
-              <button type="button" class="entry-gram-btn" data-entry-action="dec" data-uid="${entry.uid}" aria-label="Restar 10 gramos">−</button>
-              <input type="number" class="entry-gram-input tabular" data-entry-action="input" data-uid="${entry.uid}" value="${fmtGrams(entry.grams)}" min="1" step="any" aria-label="Cantidad en ${unitStr}" />
-              <span class="entry-unit-suffix">${unitStr}</span>
-              <button type="button" class="entry-gram-btn" data-entry-action="inc" data-uid="${entry.uid}" aria-label="Sumar 10 gramos">+</button>
-            </div>
-            <button type="button" class="entry-remove-btn" data-entry-action="remove" data-uid="${entry.uid}" title="Eliminar" aria-label="Eliminar alimento">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          <div class="meal-head-right">
+            <span class="meal-kcal-badge tabular">${items.length > 0 ? `${fmtNum(subKcal)} kcal` : '0 kcal'}</span>
+            <button type="button" class="meal-add-circle" data-meal-add="${mealId}" title="Agregar a ${meta.label}" aria-label="Agregar comida a ${meta.label}">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
             </button>
           </div>
         </div>
-      `;
-    }).join('');
-  }
-
-  // Calcular totales del alcance activo
-  const totals = visibleEntries.reduce((acc, entry) => {
-    const m = computeMacros(entry.food, entry.grams);
-    acc.kcal += m.kcal;
-    acc.p += m.p;
-    acc.c += m.c;
-    acc.f += m.f;
-    acc.fiber += m.fiber;
-    acc.sugar += m.sugar;
-    return acc;
-  }, { kcal: 0, p: 0, c: 0, f: 0, fiber: 0, sugar: 0 });
-
-  renderSummaryPanel(totals);
-  updateMobileSummaryVisibility(totals, allDayEntries.length);
+        ${itemsHtml}
+      </section>
+    `;
+  }).join('');
 }
 
-function renderSummaryPanel(totals) {
-  const g = state.goals;
+/* ==========================================================================
+   Widgets Laterales: Hidratación, Tendencia 7 días, Balance & Coach
+   ========================================================================== */
+
+function renderWaterWidget() {
+  const currentMl = state.water[state.dateKey] || 0;
+  const goalMl = state.goals.waterMl || 2000;
+  const totalGlasses = Math.max(4, Math.min(12, Math.round(goalMl / 250)));
+  const filledGlasses = Math.round(currentMl / 250);
+
+  $('water-badge').textContent = `${fmtNum(currentMl)} / ${fmtNum(goalMl)} ml`;
+  const grid = $('water-glasses-grid');
+  grid.style.gridTemplateColumns = `repeat(${Math.min(8, totalGlasses)}, minmax(0, 1fr))`;
+
+  let html = '';
+  for (let i = 1; i <= totalGlasses; i++) {
+    const filled = i <= filledGlasses;
+    html += `
+      <button type="button" class="water-glass-btn${filled ? ' filled' : ''}" data-glass="${i}" title="${i * 250} ml" aria-label="Vaso ${i} (${i * 250} ml)">
+        <span class="water-glass-fill"></span>
+      </button>
+    `;
+  }
+  grid.innerHTML = html;
+}
+
+function setWaterMl(newMl) {
+  const clamped = Math.max(0, Math.min(8000, Math.round(newMl)));
+  state.water[state.dateKey] = clamped;
+  saveAllWater(state.water);
+  renderWaterWidget();
+  renderHeroEnergy(getDayTotals(state.dateKey));
+}
+
+function renderSevenDayTrend() {
+  const days = getLastNDays(state.dateKey, 7);
+  const goal = state.goals.kcal || 2100;
+
+  const series = days.map(d => ({
+    ...d,
+    kcal: Math.round(getDayTotals(d.key).kcal)
+  }));
+
+  const loggedDays = series.filter(s => s.kcal > 0);
+  const avg = loggedDays.length > 0
+    ? Math.round(loggedDays.reduce((a, b) => a + b.kcal, 0) / loggedDays.length)
+    : 0;
+  $('trend-avg-badge').textContent = `Prom: ${fmtNum(avg)} kcal`;
+
+  const maxKcal = Math.max(goal * 1.15, ...series.map(s => s.kcal), 1000);
+  const goalBottomPct = Math.min(92, Math.round((goal / maxKcal) * 100));
+
+  $('trend-chart-wrap').innerHTML = `
+    <div style="position:relative; height:126px;">
+      <div class="trend-goal-line" style="bottom: ${Math.round(goalBottomPct * 0.78 + 26)}px;">
+        <span class="trend-goal-tag tabular">Meta ${fmtNum(goal)}</span>
+      </div>
+      <div class="trend-bars">
+        ${series.map(s => {
+          const hPct = s.kcal > 0 ? Math.max(8, Math.round((s.kcal / maxKcal) * 100)) : 4;
+          const isActive = s.key === state.dateKey;
+          const isOver = s.kcal > goal * 1.05;
+          const cls = `trend-col${s.kcal > 0 ? ' has-data' : ''}${isActive ? ' active' : ''}${isOver ? ' over' : ''}`;
+          return `
+            <button type="button" class="${cls}" data-trend-day="${s.key}" title="${s.shortLabel} ${s.dayNum}: ${fmtNum(s.kcal)} kcal">
+              <div class="trend-bar-track">
+                <div class="trend-bar-fill" style="height: ${hPct}%;"></div>
+              </div>
+              <span class="trend-day-lbl">${s.shortLabel}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderBalanceAndCoach(totals) {
+  const entries = getDayEntries();
+  $('total-entries-badge').textContent = `${entries.length} ${entries.length === 1 ? 'alimento' : 'alimentos'}`;
+
   const macroKcal = totals.p * 4 + totals.c * 4 + totals.f * 9;
   const pctP = macroKcal > 0 ? Math.round((totals.p * 4 / macroKcal) * 100) : 0;
   const pctC = macroKcal > 0 ? Math.round((totals.c * 4 / macroKcal) * 100) : 0;
   const pctF = macroKcal > 0 ? Math.max(0, 100 - pctP - pctC) : 0;
 
-  $('total-kcal').textContent = fmtNum(totals.kcal);
-  $('goal-kcal-display').textContent = `${fmtNum(g.kcal)} kcal`;
-  $('total-fiber').textContent = `${fmtGrams(totals.fiber)} g`;
-  $('total-sugar').textContent = `${fmtGrams(totals.sugar)} g`;
+  $('day-bar-p').style.width = `${macroKcal > 0 ? pctP : 33}%`;
+  $('day-bar-c').style.width = `${macroKcal > 0 ? pctC : 34}%`;
+  $('day-bar-f').style.width = `${macroKcal > 0 ? pctF : 33}%`;
 
-  const remaining = g.kcal - Math.round(totals.kcal);
-  const remPill = $('kcal-remaining-pill');
-  if (remaining >= 0) {
-    remPill.textContent = `Faltan ${fmtNum(remaining)} kcal`;
-    remPill.classList.remove('over');
+  $('day-pct-p').textContent = `${pctP}%`;
+  $('day-pct-c').textContent = `${pctC}%`;
+  $('day-pct-f').textContent = `${pctF}%`;
+
+  const noteEl = $('coach-note');
+  const g = state.goals;
+  if (entries.length === 0) {
+    noteEl.textContent = 'Busca cualquier comida arriba o toca uno de los combos rápidos para calcular tu balance al instante.';
+  } else if (totals.kcal > g.kcal * 1.05) {
+    noteEl.textContent = `Superaste tu meta por ${fmtNum(totals.kcal - g.kcal)} kcal. Puedes ajustar gramos directamente en cada alimento.`;
+  } else if (totals.p >= g.p * 0.9) {
+    noteEl.textContent = `Excelente aporte proteico (${fmtGrams(totals.p)} g). Te quedan ${fmtNum(Math.max(0, g.kcal - totals.kcal))} kcal disponibles hoy.`;
   } else {
-    remPill.textContent = `+${fmtNum(Math.abs(remaining))} kcal sobre tu meta`;
-    remPill.classList.add('over');
-  }
-
-  $('total-p').textContent = `${fmtGrams(totals.p)} g`;
-  $('total-c').textContent = `${fmtGrams(totals.c)} g`;
-  $('total-f').textContent = `${fmtGrams(totals.f)} g`;
-
-  $('goal-p-lbl').textContent = `${g.p} g`;
-  $('goal-c-lbl').textContent = `${g.c} g`;
-  $('goal-f-lbl').textContent = `${g.f} g`;
-
-  $('pct-p-lbl').textContent = `(${pctP}%)`;
-  $('pct-c-lbl').textContent = `(${pctC}%)`;
-  $('pct-f-lbl').textContent = `(${pctF}%)`;
-
-  $('prog-p').style.width = `${Math.min(100, g.p > 0 ? (totals.p / g.p) * 100 : 0)}%`;
-  $('prog-c').style.width = `${Math.min(100, g.c > 0 ? (totals.c / g.c) * 100 : 0)}%`;
-  $('prog-f').style.width = `${Math.min(100, g.f > 0 ? (totals.f / g.f) * 100 : 0)}%`;
-
-  // SVG Donut segments
-  const lenP = macroKcal > 0 ? (totals.p * 4 / macroKcal) * DONUT_CIRCUMFERENCE : 0;
-  const lenC = macroKcal > 0 ? (totals.c * 4 / macroKcal) * DONUT_CIRCUMFERENCE : 0;
-  const lenF = macroKcal > 0 ? (totals.f * 9 / macroKcal) * DONUT_CIRCUMFERENCE : 0;
-
-  $('donut-p').setAttribute('stroke-dasharray', `${lenP} ${DONUT_CIRCUMFERENCE}`);
-  $('donut-p').setAttribute('stroke-dashoffset', '0');
-
-  $('donut-c').setAttribute('stroke-dasharray', `${lenC} ${DONUT_CIRCUMFERENCE}`);
-  $('donut-c').setAttribute('stroke-dashoffset', `${-lenP}`);
-
-  $('donut-f').setAttribute('stroke-dasharray', `${lenF} ${DONUT_CIRCUMFERENCE}`);
-  $('donut-f').setAttribute('stroke-dashoffset', `${-(lenP + lenC)}`);
-}
-
-let summaryInView = false;
-
-function updateMobileSummaryVisibility(totals, totalItems) {
-  const bar = $('mobile-summary-bar');
-  if (!bar) return;
-  const entries = getDayEntries();
-  const hasEntries = (typeof totalItems === 'number' ? totalItems : entries.length) > 0;
-  bar.hidden = state.view !== 'calc' || !hasEntries || summaryInView;
-
-  if (totals) {
-    $('mobile-summary-text').textContent = `${fmtNum(totals.kcal)} kcal · P ${fmtGrams(totals.p)}g · C ${fmtGrams(totals.c)}g · G ${fmtGrams(totals.f)}g`;
+    const missingP = Math.max(0, Math.round(g.p - totals.p));
+    noteEl.textContent = `Llevas ${fmtNum(totals.kcal)} kcal (${pctP}% proteína). Te faltan ~${missingP} g de proteína para llegar a tu meta.`;
   }
 }
+
+function renderDayWorkspace() {
+  const totals = getDayTotals(state.dateKey);
+  renderHeroEnergy(totals);
+  renderMealCards();
+  renderWaterWidget();
+  renderSevenDayTrend();
+  renderBalanceAndCoach(totals);
+}
+
+/* ==========================================================================
+   Vista 2: Explorar Catálogo Visual
+   ========================================================================== */
+
+function renderCatalogCategories() {
+  $('catalog-cat-pills').innerHTML = FOOD_CATEGORIES.map(c => `
+    <button type="button" class="cat-pill${state.catalogCat === c.id ? ' active' : ''}" data-cat-id="${c.id}">${escapeHtml(c.label)}</button>
+  `).join('');
+}
+
+function renderCatalog() {
+  renderCatalogCategories();
+  document.querySelectorAll('[data-smart]').forEach(btn => {
+    btn.classList.toggle('active', state.catalogSmart === btn.dataset.smart);
+  });
+
+  let list = [...state.customFoods.map(f => ({ ...f, source: 'custom' })), ...FOODS_DB.map(f => ({ ...f, source: 'local' }))];
+
+  if (state.catalogCat !== 'all') {
+    list = list.filter(f => f.cat === state.catalogCat);
+  }
+  if (state.catalogQuery.trim()) {
+    const { results } = searchLocalFoods(state.catalogQuery, state.customFoods, state.catalogCat, 60);
+    list = results;
+  }
+
+  if (state.catalogSmart === 'high-protein') list = list.filter(f => (f.p || 0) >= 15);
+  else if (state.catalogSmart === 'low-kcal') list = list.filter(f => (f.kcal || 0) <= 100);
+  else if (state.catalogSmart === 'high-fiber') list = list.filter(f => (f.fiber || 0) >= 4);
+  else if (state.catalogSmart === 'low-carb') list = list.filter(f => (f.c || 0) <= 5);
+
+  if (state.catalogSort === 'protein-desc') list.sort((a, b) => (b.p || 0) - (a.p || 0));
+  else if (state.catalogSort === 'kcal-asc') list.sort((a, b) => (a.kcal || 0) - (b.kcal || 0));
+  else if (state.catalogSort === 'fiber-desc') list.sort((a, b) => (b.fiber || 0) - (a.fiber || 0));
+  else if (state.catalogSort === 'name-asc') list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  const grid = $('catalog-grid');
+  grid._items = list;
+
+  if (list.length === 0) {
+    grid.innerHTML = '<div class="panel-card search-empty-state" style="grid-column:1/-1;">No hay alimentos con esa combinación de filtros.</div>';
+    return;
+  }
+
+  grid.innerHTML = list.map((food, idx) => {
+    const m = computeMacros(food, 100);
+    const tags = getQualityTags(food).map(t => `<span class="q-tag ${t.cls}">${t.label}</span>`).join('');
+    const unitLabel = food.liquid ? '100 ml' : '100 g';
+    return `
+      <article class="catalog-card">
+        <div class="catalog-card-top">
+          ${renderCatAvatar(food.cat)}
+          <div style="flex:1; min-width:0;">
+            <div class="catalog-card-name">${escapeHtml(food.name)}</div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">${tags}</div>
+          </div>
+          <div class="catalog-card-kcal tabular">${food.kcal}<span> kcal</span></div>
+        </div>
+        <div style="margin-top:auto;">
+          <div class="macro-ratio-bar" style="height:5px; margin-top:0; margin-bottom:10px;">
+            <div class="ratio-seg p" style="width:${m.pctP}%"></div>
+            <div class="ratio-seg c" style="width:${m.pctC}%"></div>
+            <div class="ratio-seg f" style="width:${m.pctF}%"></div>
+          </div>
+          <div class="catalog-card-foot">
+            <div class="result-meta tabular" style="margin:0; gap:8px;">
+              <span>/${unitLabel}</span>
+              <span class="macro-pill-inline p">P ${fmtGrams(food.p)}g</span>
+              <span class="macro-pill-inline c">C ${fmtGrams(food.c)}g</span>
+              <span class="macro-pill-inline f">G ${fmtGrams(food.f)}g</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:0.78rem;" data-cat-action="inspect" data-cat-idx="${idx}">Ver</button>
+              <button type="button" class="quick-add-btn" style="padding:5px 11px;" data-cat-action="add" data-cat-idx="${idx}">+</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+/* ==========================================================================
+   Acciones del Diario: Copiar resumen, Repetir ayer, Modal Varios a la vez
+   ========================================================================== */
 
 async function copyDaySummary() {
   const entries = getDayEntries();
-  if (entries.length === 0) return;
+  if (entries.length === 0) {
+    showToast('Agrega al menos una comida primero');
+    return;
+  }
 
   let totalKcal = 0, totalP = 0, totalC = 0, totalF = 0;
   const lines = [`MacroVivo — ${formatFriendlyDate(state.dateKey)} (${state.dateKey})`, ''];
 
-  for (const e of entries) {
-    const m = computeMacros(e.food, e.grams);
-    totalKcal += m.kcal;
-    totalP += m.p;
-    totalC += m.c;
-    totalF += m.f;
-    const u = e.food.liquid ? 'ml' : 'g';
-    lines.push(`• [${MEAL_LABELS[e.meal]}] ${e.food.name} (${fmtGrams(e.grams)}${u}): ${m.kcal} kcal | P ${fmtGrams(m.p)}g · C ${fmtGrams(m.c)}g · G ${fmtGrams(m.f)}g`);
+  for (const mealId of MEAL_ORDER) {
+    const items = entries.filter(e => e.meal === mealId);
+    if (items.length === 0) continue;
+    lines.push(`▸ ${MEAL_META[mealId].label}`);
+    for (const e of items) {
+      const m = computeMacros(e.food, e.grams);
+      totalKcal += m.kcal; totalP += m.p; totalC += m.c; totalF += m.f;
+      const u = e.food.liquid ? 'ml' : 'g';
+      lines.push(`  • ${e.food.name} (${fmtGrams(e.grams)}${u}): ${m.kcal} kcal | P ${fmtGrams(m.p)}g · C ${fmtGrams(m.c)}g · G ${fmtGrams(m.f)}g`);
+    }
   }
 
+  const waterMl = state.water[state.dateKey] || 0;
   lines.push('');
   lines.push(`TOTAL: ${Math.round(totalKcal)} kcal | Proteína ${fmtGrams(totalP)}g · Carbs ${fmtGrams(totalC)}g · Grasas ${fmtGrams(totalF)}g`);
-  const text = lines.join('\n');
+  if (waterMl > 0) lines.push(`Agua: ${fmtNum(waterMl)} ml`);
 
+  const text = lines.join('\n');
   try {
     await navigator.clipboard.writeText(text);
-    showToast('Resumen copiado al portapapeles');
+    showToast('Resumen copiado para compartir');
   } catch {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -612,9 +966,25 @@ async function copyDaySummary() {
   }
 }
 
-/* ==========================================================================
-   Modal: Varios alimentos a la vez (Comida X, Comida Y, Comida Z...)
-   ========================================================================== */
+function duplicateYesterday() {
+  const prevKey = shiftDateKey(state.dateKey, -1);
+  const prevEntries = state.logs[prevKey] || [];
+  if (prevEntries.length === 0) {
+    showToast('No hay comidas registradas el día anterior');
+    return;
+  }
+  const current = [...getDayEntries()];
+  for (const e of prevEntries) {
+    current.push({
+      ...e,
+      uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    });
+  }
+  state.logs[state.dateKey] = current;
+  saveAllLogs(state.logs);
+  renderDayWorkspace();
+  showToast(`Se copiaron ${prevEntries.length} alimentos del día anterior`);
+}
 
 function parseBatchLines(text) {
   return text
@@ -632,15 +1002,12 @@ function parseBatchLines(text) {
 }
 
 function renderBatchPreview() {
-  const text = $('batch-textarea').value;
-  const items = parseBatchLines(text);
+  const items = parseBatchLines($('batch-textarea').value);
   const preview = $('batch-preview');
-
   if (items.length === 0) {
     preview.innerHTML = '';
     return;
   }
-
   preview.innerHTML = items.map(item => {
     if (!item.food) {
       return `<div class="batch-preview-row miss"><span>"${escapeHtml(item.line)}"</span><span>Se buscará en la nube al agregar</span></div>`;
@@ -655,8 +1022,7 @@ function renderBatchPreview() {
 }
 
 async function confirmBatchAdd() {
-  const text = $('batch-textarea').value;
-  const items = parseBatchLines(text);
+  const items = parseBatchLines($('batch-textarea').value);
   if (items.length === 0) {
     showToast('Escribe al menos una comida');
     return;
@@ -670,31 +1036,39 @@ async function confirmBatchAdd() {
   let added = 0;
   for (const item of items) {
     if (item.food) {
-      addEntryToDay(item.food, item.serving.grams, meal);
+      addEntryToDay(item.food, item.serving.grams, meal, true);
       added++;
     } else {
-      // Intentar resolver en la nube Open Food Facts
       const cloudMatches = await searchCloudFoods(item.line);
       if (cloudMatches.length > 0) {
         const bestCloud = cloudMatches[0];
         const serving = resolveServing(bestCloud, item.parsed);
-        addEntryToDay(bestCloud, serving.grams, meal);
+        addEntryToDay(bestCloud, serving.grams, meal, true);
         added++;
       }
     }
   }
 
+  saveAllLogs(state.logs);
+  renderDayWorkspace();
   btn.disabled = false;
   btn.textContent = 'Agregar todo';
   $('batch-modal').hidden = true;
   $('batch-textarea').value = '';
   $('batch-preview').innerHTML = '';
-  showToast(added > 0 ? `Se agregaron ${added} comidas a tu lista` : 'No se pudieron reconocer las comidas');
+  showToast(added > 0 ? `Se agregaron ${added} comidas a ${MEAL_META[meal].label}` : 'No se pudieron reconocer las comidas');
 }
 
 /* ==========================================================================
-   Vista 2: Comparador Comida X vs Comida Y
+   Vista 3: Comparador Comida X vs Comida Y
    ========================================================================== */
+
+function renderComparePresets() {
+  $('compare-presets-row').innerHTML = `
+    <span style="font-size:0.78rem; font-weight:700; color:var(--ink-muted);">Comparaciones populares:</span>
+    ${COMPARE_PRESETS.map((p, i) => `<button type="button" class="cat-pill" data-cmp-preset="${i}">${escapeHtml(p.label)}</button>`).join('')}
+  `;
+}
 
 function setupCompareSearch(side) {
   const input = $(`compare-input-${side}`);
@@ -708,28 +1082,26 @@ function setupCompareSearch(side) {
     const val = input.value.trim();
     clearTimeout(timer);
     if (ctrl) ctrl.abort();
-
     if (!val) {
       drop.hidden = true;
       return;
     }
 
     const { parsed, results } = searchLocalFoods(val, state.customFoods, 'all', 7);
-    renderCompareDrop(drop, results, parsed, side);
+    renderCompareDrop(drop, results, side);
 
     if (parsed.foodQuery.length >= 2) {
       timer = setTimeout(async () => {
         ctrl = new AbortController();
         const cloud = await searchCloudFoods(val, ctrl.signal);
         if (ctrl.signal.aborted) return;
-        renderCompareDrop(drop, [...results, ...cloud.slice(0, 5)], parsed, side);
+        renderCompareDrop(drop, [...results, ...cloud.slice(0, 5)], side);
       }, 350);
     }
   });
 
   gramsInput.addEventListener('input', () => {
-    const g = Math.max(1, Number(gramsInput.value) || 1);
-    state[key].grams = g;
+    state[key].grams = Math.max(1, Number(gramsInput.value) || 1);
     renderCompare();
   });
 
@@ -748,7 +1120,7 @@ function setupCompareSearch(side) {
   });
 }
 
-function renderCompareDrop(dropEl, items, parsed, side) {
+function renderCompareDrop(dropEl, items, side) {
   dropEl._items = items;
   if (items.length === 0) {
     dropEl.innerHTML = '<div class="search-empty-state">Sin coincidencias</div>';
@@ -757,9 +1129,12 @@ function renderCompareDrop(dropEl, items, parsed, side) {
   }
   dropEl.innerHTML = items.map((food, i) => `
     <button type="button" class="result-item" data-cmp-idx="${i}" data-side="${side}">
-      <div class="result-main">
-        <div class="result-name">${escapeHtml(food.name)}</div>
-        <div class="result-meta tabular">Por 100g: ${food.kcal} kcal · P ${fmtGrams(food.p)}g · C ${fmtGrams(food.c)}g · G ${fmtGrams(food.f)}g</div>
+      <div class="result-left">
+        ${renderCatAvatar(food.cat)}
+        <div class="result-main">
+          <div class="result-name">${escapeHtml(food.name)}</div>
+          <div class="result-meta tabular">Por 100g: ${food.kcal} kcal · P ${fmtGrams(food.p)}g · C ${fmtGrams(food.c)}g · G ${fmtGrams(food.f)}g</div>
+        </div>
       </div>
     </button>
   `).join('');
@@ -767,6 +1142,7 @@ function renderCompareDrop(dropEl, items, parsed, side) {
 }
 
 function renderCompare() {
+  renderComparePresets();
   const a = state.compareA;
   const b = state.compareB;
   const mA = computeMacros(a.food, a.grams);
@@ -776,13 +1152,18 @@ function renderCompare() {
   $('compare-grams-b').value = Math.round(b.grams);
 
   const renderBox = (food, grams, m) => `
-    <div class="compare-selected-name">${escapeHtml(food.name)}</div>
-    <div class="result-meta tabular" style="margin-top: 6px;">
-      <span><strong>${fmtGrams(grams)} ${food.liquid ? 'ml' : 'g'}</strong></span>
-      <span><strong>${fmtNum(m.kcal)} kcal</strong></span>
-      <span class="macro-pill-inline p">P ${fmtGrams(m.p)}g</span>
-      <span class="macro-pill-inline c">C ${fmtGrams(m.c)}g</span>
-      <span class="macro-pill-inline f">G ${fmtGrams(m.f)}g</span>
+    <div style="display:flex; align-items:center; gap:10px;">
+      ${renderCatAvatar(food.cat)}
+      <div style="min-width:0;">
+        <div class="compare-selected-name">${escapeHtml(food.name)}</div>
+        <div class="result-meta tabular" style="margin-top:3px;">
+          <span><strong>${fmtGrams(grams)} ${food.liquid ? 'ml' : 'g'}</strong></span>
+          <span><strong>${fmtNum(m.kcal)} kcal</strong></span>
+          <span class="macro-pill-inline p">P ${fmtGrams(m.p)}g</span>
+          <span class="macro-pill-inline c">C ${fmtGrams(m.c)}g</span>
+          <span class="macro-pill-inline f">G ${fmtGrams(m.f)}g</span>
+        </div>
+      </div>
     </div>
   `;
 
@@ -790,11 +1171,11 @@ function renderCompare() {
   $('compare-card-b').innerHTML = renderBox(b.food, b.grams, mB);
 
   const metrics = [
-    { label: 'Calorías', unit: 'kcal', vA: mA.kcal, vB: mB.kcal, cls: 'p', barColor: 'var(--accent)' },
-    { label: 'Proteínas', unit: 'g', vA: mA.p, vB: mB.p, cls: 'p', barColor: 'var(--protein)' },
-    { label: 'Carbohidratos', unit: 'g', vA: mA.c, vB: mB.c, cls: 'c', barColor: 'var(--carbs)' },
-    { label: 'Grasas', unit: 'g', vA: mA.f, vB: mB.f, cls: 'f', barColor: 'var(--fat)' },
-    { label: 'Fibra', unit: 'g', vA: mA.fiber, vB: mB.fiber, cls: 'f', barColor: 'var(--fiber)' }
+    { label: 'Calorías', unit: 'kcal', vA: mA.kcal, vB: mB.kcal, barColor: 'var(--accent)' },
+    { label: 'Proteínas', unit: 'g', vA: mA.p, vB: mB.p, barColor: 'var(--protein)' },
+    { label: 'Carbohidratos', unit: 'g', vA: mA.c, vB: mB.c, barColor: 'var(--carbs)' },
+    { label: 'Grasas', unit: 'g', vA: mA.f, vB: mB.f, barColor: 'var(--fat)' },
+    { label: 'Fibra', unit: 'g', vA: mA.fiber, vB: mB.fiber, barColor: 'var(--fiber)' }
   ];
 
   const rowsHtml = metrics.map(mt => {
@@ -814,22 +1195,12 @@ function renderCompare() {
         </div>
         <div class="compare-dual-bars">
           <div class="dual-bar-item">
-            <div class="dual-bar-top tabular">
-              <span>Comida X</span>
-              <strong>${fmtGrams(mt.vA)} ${mt.unit}</strong>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width: ${wA}%; background: ${mt.barColor};"></div>
-            </div>
+            <div class="dual-bar-top tabular"><span>Comida X</span><strong>${fmtGrams(mt.vA)} ${mt.unit}</strong></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${wA}%; background:${mt.barColor};"></div></div>
           </div>
           <div class="dual-bar-item">
-            <div class="dual-bar-top tabular">
-              <span>Comida Y</span>
-              <strong>${fmtGrams(mt.vB)} ${mt.unit}</strong>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width: ${wB}%; background: ${mt.barColor}; opacity: 0.72;"></div>
-            </div>
+            <div class="dual-bar-top tabular"><span>Comida Y</span><strong>${fmtGrams(mt.vB)} ${mt.unit}</strong></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${wB}%; background:${mt.barColor}; opacity:0.65;"></div></div>
           </div>
         </div>
       </div>
@@ -837,16 +1208,16 @@ function renderCompare() {
   }).join('');
 
   $('compare-bars-output').innerHTML = `
-    <div class="panel-header" style="margin-bottom: 4px;">
-      <h3 class="panel-title">Comparativa nutricional</h3>
-      <button type="button" class="btn-secondary" id="compare-add-both-btn">+ Agregar ambas a mi día</button>
+    <div class="panel-header" style="margin-bottom:4px;">
+      <h3 class="panel-title">Comparativa cara a cara</h3>
+      <button type="button" class="btn-secondary" id="compare-add-both-btn">+ Agregar ambas al diario</button>
     </div>
     ${rowsHtml}
   `;
 }
 
 /* ==========================================================================
-   Vista 3: Alimentos personalizados + Respaldo JSON
+   Vista 4: Alimentos Personalizados & Vista 5: Objetivos + Perfiles Macro
    ========================================================================== */
 
 function renderCustomFoods() {
@@ -855,25 +1226,28 @@ function renderCustomFoods() {
   const container = $('custom-foods-list');
 
   if (list.length === 0) {
-    container.innerHTML = '<div class="search-empty-state">Todavía no guardaste alimentos personalizados. Crea uno a la izquierda y aparecerá en tu buscador.</div>';
+    container.innerHTML = '<div class="search-empty-state">Aún no guardaste alimentos personalizados. Crea tu primera receta a la izquierda.</div>';
     return;
   }
 
   container.innerHTML = list.map(food => `
     <div class="custom-food-row">
-      <div>
-        <div class="entry-name">${escapeHtml(food.name)}</div>
-        <div class="result-meta tabular">
-          <span>Por 100g: <strong>${food.kcal} kcal</strong></span>
-          <span class="macro-pill-inline p">P ${fmtGrams(food.p)}g</span>
-          <span class="macro-pill-inline c">C ${fmtGrams(food.c)}g</span>
-          <span class="macro-pill-inline f">G ${fmtGrams(food.f)}g</span>
+      <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        ${renderCatAvatar('custom')}
+        <div style="min-width:0;">
+          <div class="entry-name">${escapeHtml(food.name)}</div>
+          <div class="result-meta tabular">
+            <span>Por 100g: <strong>${food.kcal} kcal</strong></span>
+            <span class="macro-pill-inline p">P ${fmtGrams(food.p)}g</span>
+            <span class="macro-pill-inline c">C ${fmtGrams(food.c)}g</span>
+            <span class="macro-pill-inline f">G ${fmtGrams(food.f)}g</span>
+          </div>
         </div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button type="button" class="btn-secondary" data-cf-action="use" data-cf-id="${food.id}">Usar</button>
-        <button type="button" class="entry-remove-btn" data-cf-action="delete" data-cf-id="${food.id}" aria-label="Eliminar alimento personalizado">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+        <button type="button" class="btn-secondary" style="padding:6px 11px;" data-cf-action="use" data-cf-id="${food.id}">Usar</button>
+        <button type="button" class="entry-remove-btn" data-cf-action="delete" data-cf-id="${food.id}" aria-label="Eliminar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         </button>
       </div>
     </div>
@@ -891,7 +1265,6 @@ function handleCreateCustomFood(e) {
   const rawFiber = Math.max(0, Number($('cf-fiber').value) || 0);
   const rawKcalInput = $('cf-kcal').value.trim();
   const rawKcal = rawKcalInput === '' ? rawP * 4 + rawC * 4 + rawF * 9 : Math.max(0, Number(rawKcalInput) || 0);
-
   if (!name) return;
 
   const scale = 100 / refGrams;
@@ -900,7 +1273,7 @@ function handleCreateCustomFood(e) {
     units.push({ label: servingLabel || `porción (${refGrams}g)`, g: refGrams });
   }
 
-  const newFood = {
+  state.customFoods.unshift({
     id: `custom-${Date.now()}`,
     name,
     cat: 'custom',
@@ -913,9 +1286,8 @@ function handleCreateCustomFood(e) {
     fiber: round1(rawFiber * scale),
     sugar: 0,
     units
-  };
+  });
 
-  state.customFoods.unshift(newFood);
   saveCustomFoods(state.customFoods);
   e.target.reset();
   $('cf-serving-g').value = '100';
@@ -924,56 +1296,95 @@ function handleCreateCustomFood(e) {
   $('cf-f').value = '0';
   $('cf-fiber').value = '0';
   renderCustomFoods();
-  showToast(`"${name}" guardado en tus alimentos`);
+  showToast(`"${name}" guardado en Mis alimentos`);
 }
 
-/* ==========================================================================
-   Vista 4: Objetivos diarios y calculadora TDEE
-   ========================================================================== */
+function renderMacroSplitPresets() {
+  const kcal = state.goals.kcal || 2100;
+  $('macro-splits-grid').innerHTML = MACRO_SPLITS.map(sp => {
+    const p = Math.round((kcal * sp.pPct / 100) / 4);
+    const c = Math.round((kcal * sp.cPct / 100) / 4);
+    const f = Math.round((kcal * sp.fPct / 100) / 9);
+    return `
+      <button type="button" class="split-preset-card" data-split-id="${sp.id}">
+        <div class="split-preset-name">${sp.name}</div>
+        <div class="split-preset-desc">${sp.desc}</div>
+        <div class="split-preset-nums tabular">
+          <span class="macro-pill-inline p">P ${p}g</span>
+          <span class="macro-pill-inline c">C ${c}g</span>
+          <span class="macro-pill-inline f">G ${f}g</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+}
 
 function syncGoalsForm() {
   $('goal-kcal-input').value = state.goals.kcal;
   $('goal-p-input').value = state.goals.p;
   $('goal-c-input').value = state.goals.c;
   $('goal-f-input').value = state.goals.f;
+  $('goal-water-input').value = state.goals.waterMl || 2000;
 }
 
 /* ==========================================================================
-   Inicialización y Wiring de Eventos
+   Inicialización y Eventos
    ========================================================================== */
 
 function init() {
   applyTheme(state.theme);
-  $('inspector-meal-select').value = getDefaultMealForHour();
-  $('batch-meal-select').value = getDefaultMealForHour();
+  setTargetMeal(state.targetMeal);
+  renderCombosRail();
 
-  // Navegación principal
-  document.querySelectorAll('.nav-tab').forEach(tab => {
-    tab.addEventListener('click', () => switchView(tab.dataset.view));
+  // Navegación (Sidebar + Mobile Bottom Bar)
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
-  $('brand-home').addEventListener('click', e => {
-    e.preventDefault();
-    switchView('calc');
-  });
+  $('brand-home').addEventListener('click', e => { e.preventDefault(); switchView('calc'); });
+  $('brand-home-mob').addEventListener('click', e => { e.preventDefault(); switchView('calc'); });
   $('jump-to-goals-btn').addEventListener('click', () => switchView('goals'));
-  $('theme-toggle-btn').addEventListener('click', () => {
-    applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  $('explore-shortcut-btn').addEventListener('click', () => switchView('explore'));
+
+  const toggleTheme = () => applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  $('theme-toggle-btn').addEventListener('click', toggleTheme);
+  $('theme-toggle-mob-btn').addEventListener('click', toggleTheme);
+
+  // Franja semanal & fecha
+  $('week-strip').addEventListener('click', e => {
+    const dayBtn = e.target.closest('[data-day-key]');
+    if (dayBtn) {
+      state.dateKey = dayBtn.dataset.dayKey;
+      renderDayWorkspace();
+      return;
+    }
+    const shiftBtn = e.target.closest('[data-week-shift]');
+    if (shiftBtn) {
+      state.dateKey = shiftDateKey(state.dateKey, Number(shiftBtn.dataset.weekShift));
+      renderDayWorkspace();
+    }
   });
 
-  // Navegación de fecha
-  $('date-prev-btn').addEventListener('click', () => {
-    state.dateKey = shiftDateKey(state.dateKey, -1);
-    renderDayWorkspace();
-  });
-  $('date-next-btn').addEventListener('click', () => {
-    state.dateKey = shiftDateKey(state.dateKey, 1);
-    renderDayWorkspace();
-  });
   $('date-picker-input').addEventListener('change', e => {
     if (e.target.value) {
       state.dateKey = e.target.value;
       renderDayWorkspace();
     }
+  });
+
+  // Alternar restantes / consumidas al tocar el anillo central
+  const toggleRingMode = () => {
+    state.ringShowConsumed = !state.ringShowConsumed;
+    renderHeroEnergy(getDayTotals(state.dateKey));
+  };
+  $('calorie-ring-toggle').addEventListener('click', toggleRingMode);
+  $('calorie-ring-toggle').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleRingMode(); }
+  });
+
+  // Combos rápidos
+  $('combos-rail').addEventListener('click', e => {
+    const card = e.target.closest('[data-combo-id]');
+    if (card) applyCombo(card.dataset.comboId);
   });
 
   // Buscador principal
@@ -984,10 +1395,7 @@ function init() {
   });
   searchInput.addEventListener('keydown', e => {
     const combined = getCombinedResults();
-    if (e.key === 'Escape') {
-      closeSearchDropdown();
-      return;
-    }
+    if (e.key === 'Escape') { closeSearchDropdown(); return; }
     if (combined.length === 0) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -1010,18 +1418,14 @@ function init() {
     searchInput.focus();
   });
 
-  // Clic fuera del buscador cierra dropdowns
   document.addEventListener('click', e => {
-    if (!$('search-zone').contains(e.target)) {
-      closeSearchDropdown();
-    }
+    if (!$('search-zone').contains(e.target)) closeSearchDropdown();
     if (!e.target.closest('.compare-picker')) {
       $('compare-drop-a').hidden = true;
       $('compare-drop-b').hidden = true;
     }
   });
 
-  // Clics en resultados del dropdown
   $('search-results-panel').addEventListener('click', e => {
     if (e.target.id === 'empty-create-custom-btn') {
       closeSearchDropdown();
@@ -1031,35 +1435,22 @@ function init() {
     }
     const actionEl = e.target.closest('[data-result-idx]');
     if (!actionEl) return;
-    const idx = Number(actionEl.dataset.resultIdx);
-    const food = getCombinedResults()[idx];
+    const food = getCombinedResults()[Number(actionEl.dataset.resultIdx)];
     if (!food) return;
 
     if (actionEl.dataset.action === 'quick-add') {
       const serving = resolveServing(food, state.searchParsed);
-      addEntryToDay(food, serving.grams);
+      addEntryToDay(food, serving.grams, state.targetMeal);
       closeSearchDropdown();
       searchInput.value = '';
       handleSearchInput('');
-      showToast(`Agregado: ${food.name}`);
+      showToast(`Agregado a ${MEAL_META[state.targetMeal].label}: ${food.name}`);
     } else {
       openInspector(food, state.searchParsed);
     }
   });
 
-  // Chips de prueba rápida
-  $('quick-suggestions').addEventListener('click', e => {
-    const chip = e.target.closest('[data-quick]');
-    if (!chip) return;
-    const text = chip.dataset.quick;
-    searchInput.value = text;
-    const { parsed, results } = searchLocalFoods(text, state.customFoods, 'all', 1);
-    if (results[0]) {
-      openInspector(results[0], parsed);
-    }
-  });
-
-  // Controles de la Tarjeta Inspectora
+  // Controles de la Ficha Inspectora
   $('inspector-close-btn').addEventListener('click', () => {
     $('inspector-card').hidden = true;
     state.inspector = null;
@@ -1087,6 +1478,17 @@ function init() {
     }
   });
 
+  $('inspector-slider').addEventListener('input', e => {
+    if (!state.inspector) return;
+    const g = Number(e.target.value);
+    const baseLabel = state.inspector.food.liquid ? 'ml' : 'g';
+    state.inspector.grams = g;
+    state.inspector.qty = g;
+    state.inspector.unitLabel = baseLabel;
+    state.inspector.unitGrams = 1;
+    renderInspector();
+  });
+
   $('inspector-unit-presets').addEventListener('click', e => {
     const pill = e.target.closest('[data-preset-idx]');
     if (!pill || !state.inspector) return;
@@ -1099,57 +1501,61 @@ function init() {
     renderInspector();
   });
 
+  $('inspector-meal-pills').addEventListener('click', e => {
+    const btn = e.target.closest('[data-ins-meal]');
+    if (!btn || !state.inspector) return;
+    state.inspector.meal = btn.dataset.insMeal;
+    setTargetMeal(btn.dataset.insMeal);
+    renderInspector();
+  });
+
   $('inspector-add-btn').addEventListener('click', () => {
     if (!state.inspector) return;
-    const { food, grams } = state.inspector;
-    const meal = $('inspector-meal-select').value;
+    const { food, grams, meal } = state.inspector;
     addEntryToDay(food, grams, meal);
     $('inspector-card').hidden = true;
     state.inspector = null;
     searchInput.value = '';
     handleSearchInput('');
-    showToast(`Agregado: ${food.name}`);
+    showToast(`Agregado a ${MEAL_META[meal].label}: ${food.name}`);
   });
 
-  // Filtros de comida
-  $('meal-filter-bar').addEventListener('click', e => {
-    const pill = e.target.closest('[data-meal]');
-    if (!pill) return;
-    state.mealFilter = pill.dataset.meal;
-    document.querySelectorAll('.meal-pill').forEach(p => {
-      p.classList.toggle('active', p.dataset.meal === state.mealFilter);
-    });
-    renderDayWorkspace();
-  });
-
-  // Interacciones en la lista de comidas del día
-  $('logged-food-list').addEventListener('click', e => {
-    if (e.target.id === 'load-sample-btn') {
-      loadSampleMeal();
+  // Eventos en las 4 tarjetas de comida
+  $('meals-container').addEventListener('click', e => {
+    const addCircle = e.target.closest('[data-meal-add]');
+    if (addCircle) {
+      setTargetMeal(addCircle.dataset.mealAdd);
+      searchInput.focus();
+      $('search-zone').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(`Buscando para ${MEAL_META[state.targetMeal].label}`);
       return;
     }
-    const btn = e.target.closest('[data-entry-action]');
-    if (!btn) return;
-    const uid = btn.dataset.uid;
-    const action = btn.dataset.entryAction;
+
+    const actionEl = e.target.closest('[data-entry-action]');
+    if (!actionEl) return;
+    const uid = actionEl.dataset.uid;
+    const action = actionEl.dataset.entryAction;
     const entry = getDayEntries().find(x => x.uid === uid);
     if (!entry) return;
 
     if (action === 'dec') updateEntryGrams(uid, Math.max(5, entry.grams - 10));
     else if (action === 'inc') updateEntryGrams(uid, entry.grams + 10);
     else if (action === 'remove') removeEntry(uid);
-  });
-
-  $('logged-food-list').addEventListener('change', e => {
-    const inp = e.target.closest('[data-entry-action="input"]');
-    if (!inp) return;
-    const val = Number(inp.value);
-    if (Number.isFinite(val) && val > 0) {
-      updateEntryGrams(inp.dataset.uid, val);
+    else if (action === 'inspect') {
+      openInspector(entry.food, { amount: entry.grams, unitKey: entry.food.liquid ? 'ml' : 'g' }, entry.meal);
     }
   });
 
+  $('meals-container').addEventListener('change', e => {
+    const inp = e.target.closest('[data-entry-action="input"]');
+    if (!inp) return;
+    const val = Number(inp.value);
+    if (Number.isFinite(val) && val > 0) updateEntryGrams(inp.dataset.uid, val);
+  });
+
+  // Acciones del diario
   $('copy-summary-btn').addEventListener('click', copyDaySummary);
+  $('duplicate-yesterday-btn').addEventListener('click', duplicateYesterday);
   $('clear-day-btn').addEventListener('click', () => {
     if (getDayEntries().length === 0) return;
     state.logs[state.dateKey] = [];
@@ -1158,9 +1564,25 @@ function init() {
     showToast('Día limpiado');
   });
 
-  // Barra resumen móvil
-  $('mobile-summary-bar').addEventListener('click', () => {
-    $('summary-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Widget de Hidratación
+  $('water-glasses-grid').addEventListener('click', e => {
+    const btn = e.target.closest('[data-glass]');
+    if (!btn) return;
+    const idx = Number(btn.dataset.glass);
+    const currentGlasses = Math.round((state.water[state.dateKey] || 0) / 250);
+    const targetGlasses = idx === currentGlasses ? idx - 1 : idx;
+    setWaterMl(targetGlasses * 250);
+  });
+  $('water-minus-btn').addEventListener('click', () => setWaterMl((state.water[state.dateKey] || 0) - 250));
+  $('water-plus-btn').addEventListener('click', () => setWaterMl((state.water[state.dateKey] || 0) + 250));
+
+  // Tendencia de 7 días (clic en barra salta a ese día)
+  $('trend-chart-wrap').addEventListener('click', e => {
+    const col = e.target.closest('[data-trend-day]');
+    if (col) {
+      state.dateKey = col.dataset.trendDay;
+      renderDayWorkspace();
+    }
   });
 
   // Modal entrada múltiple
@@ -1168,28 +1590,81 @@ function init() {
     $('batch-modal').hidden = false;
     $('batch-textarea').focus();
   });
-  $('batch-close-btn').addEventListener('click', () => {
-    $('batch-modal').hidden = true;
-  });
-  $('batch-modal').addEventListener('click', e => {
-    if (e.target === $('batch-modal')) $('batch-modal').hidden = true;
-  });
+  $('batch-close-btn').addEventListener('click', () => { $('batch-modal').hidden = true; });
+  $('batch-modal').addEventListener('click', e => { if (e.target === $('batch-modal')) $('batch-modal').hidden = true; });
   $('batch-textarea').addEventListener('input', renderBatchPreview);
   $('batch-confirm-btn').addEventListener('click', confirmBatchAdd);
 
-  // Comparador Comida X vs Comida Y
-  setupCompareSearch('a');
-  setupCompareSearch('b');
-  $('compare-bars-output').addEventListener('click', e => {
-    if (e.target.id === 'compare-add-both-btn') {
-      addEntryToDay(state.compareA.food, state.compareA.grams);
-      addEntryToDay(state.compareB.food, state.compareB.grams);
+  // Vista 2: Explorar Catálogo
+  $('catalog-search-input').addEventListener('input', e => {
+    state.catalogQuery = e.target.value;
+    renderCatalog();
+  });
+  $('catalog-sort-select').addEventListener('change', e => {
+    state.catalogSort = e.target.value;
+    renderCatalog();
+  });
+  $('catalog-cat-pills').addEventListener('click', e => {
+    const pill = e.target.closest('[data-cat-id]');
+    if (!pill) return;
+    state.catalogCat = pill.dataset.catId;
+    renderCatalog();
+  });
+  $('catalog-smart-pills').addEventListener('click', e => {
+    const pill = e.target.closest('[data-smart]');
+    if (!pill) return;
+    state.catalogSmart = state.catalogSmart === pill.dataset.smart ? null : pill.dataset.smart;
+    renderCatalog();
+  });
+  $('catalog-grid').addEventListener('click', e => {
+    const btn = e.target.closest('[data-cat-action]');
+    if (!btn) return;
+    const food = $('catalog-grid')._items?.[Number(btn.dataset.catIdx)];
+    if (!food) return;
+    if (btn.dataset.catAction === 'add') {
+      const defGrams = food.units?.[0]?.g || 100;
+      addEntryToDay(food, defGrams, state.targetMeal);
+      showToast(`Agregado (${defGrams}${food.liquid ? 'ml' : 'g'}): ${food.name}`);
+    } else {
       switchView('calc');
-      showToast('Ambas comidas agregadas a tu día');
+      openInspector(food);
     }
   });
 
-  // Alimentos personalizados & respaldo
+  // Vista 3: Comparar
+  setupCompareSearch('a');
+  setupCompareSearch('b');
+  $('compare-presets-row').addEventListener('click', e => {
+    const btn = e.target.closest('[data-cmp-preset]');
+    if (!btn) return;
+    const preset = COMPARE_PRESETS[Number(btn.dataset.cmpPreset)];
+    if (!preset) return;
+    const fA = FOODS_DB.find(x => x.id === preset.a);
+    const fB = FOODS_DB.find(x => x.id === preset.b);
+    if (fA && fB) {
+      state.compareA = { food: fA, grams: preset.gA };
+      state.compareB = { food: fB, grams: preset.gB };
+      renderCompare();
+    }
+  });
+  $('compare-swap-btn').addEventListener('click', () => {
+    const tmp = state.compareA;
+    state.compareA = state.compareB;
+    state.compareB = tmp;
+    renderCompare();
+  });
+  $('compare-bars-output').addEventListener('click', e => {
+    if (e.target.id === 'compare-add-both-btn') {
+      addEntryToDay(state.compareA.food, state.compareA.grams, state.targetMeal, true);
+      addEntryToDay(state.compareB.food, state.compareB.grams, state.targetMeal, true);
+      saveAllLogs(state.logs);
+      renderDayWorkspace();
+      switchView('calc');
+      showToast('Ambas comidas agregadas a tu diario');
+    }
+  });
+
+  // Vista 4: Mis Alimentos & Respaldo
   $('custom-food-form').addEventListener('submit', handleCreateCustomFood);
   $('custom-foods-list').addEventListener('click', e => {
     const btn = e.target.closest('[data-cf-action]');
@@ -1224,9 +1699,9 @@ function init() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
-      importBackupData(text);
+      importBackupData(await file.text());
       state.logs = loadAllLogs();
+      state.water = loadAllWater();
       state.customFoods = loadCustomFoods();
       state.goals = loadGoals();
       renderCustomFoods();
@@ -1238,16 +1713,37 @@ function init() {
     e.target.value = '';
   });
 
-  // Objetivos y TDEE
+  // Vista 5: Objetivos & Perfiles Macro
+  $('macro-splits-grid').addEventListener('click', e => {
+    const card = e.target.closest('[data-split-id]');
+    if (!card) return;
+    const sp = MACRO_SPLITS.find(x => x.id === card.dataset.splitId);
+    if (!sp) return;
+    const kcal = Math.max(800, Number($('goal-kcal-input').value) || state.goals.kcal);
+    state.goals = {
+      ...state.goals,
+      kcal,
+      p: Math.round((kcal * sp.pPct / 100) / 4),
+      c: Math.round((kcal * sp.cPct / 100) / 4),
+      f: Math.round((kcal * sp.fPct / 100) / 9)
+    };
+    saveGoals(state.goals);
+    syncGoalsForm();
+    renderDayWorkspace();
+    showToast(`Perfil "${sp.name}" aplicado`);
+  });
+
   $('manual-goals-form').addEventListener('submit', e => {
     e.preventDefault();
     state.goals = {
       kcal: Math.max(800, Math.round(Number($('goal-kcal-input').value) || 2100)),
       p: Math.max(20, Math.round(Number($('goal-p-input').value) || 140)),
       c: Math.max(0, Math.round(Number($('goal-c-input').value) || 230)),
-      f: Math.max(15, Math.round(Number($('goal-f-input').value) || 65))
+      f: Math.max(15, Math.round(Number($('goal-f-input').value) || 65)),
+      waterMl: Math.max(500, Math.round(Number($('goal-water-input').value) || 2000))
     };
     saveGoals(state.goals);
+    renderMacroSplitPresets();
     renderDayWorkspace();
     showToast('Objetivos diarios actualizados');
   });
@@ -1262,27 +1758,18 @@ function init() {
       activity: $('tdee-activity').value,
       goal: $('tdee-goal').value
     });
-    state.goals = rec;
+    state.goals = { ...state.goals, ...rec };
     saveGoals(state.goals);
     syncGoalsForm();
+    renderMacroSplitPresets();
     renderDayWorkspace();
     showToast(`Metas calculadas: ${fmtNum(rec.kcal)} kcal · P ${rec.p}g · C ${rec.c}g · G ${rec.f}g`);
   });
-
-  // Ocultar barra flotante móvil cuando el resumen ya está visible
-  if ('IntersectionObserver' in window && $('summary-section')) {
-    const obs = new IntersectionObserver(entries => {
-      summaryInView = entries[0]?.isIntersecting || false;
-      updateMobileSummaryVisibility();
-    }, { threshold: 0.2 });
-    obs.observe($('summary-section'));
-  }
 
   // Render inicial
   renderDayWorkspace();
   syncGoalsForm();
 
-  // Service Worker para acceso rápido y soporte offline
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

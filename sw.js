@@ -1,4 +1,4 @@
-const CACHE_NAME = 'macrovivo-v2';
+const CACHE_NAME = 'macrovivo-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './data/foods.js',
   './js/nutrition.js',
   './js/storage.js',
+  './js/presets.js',
   './js/app.js'
 ];
 
