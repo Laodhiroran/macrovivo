@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./index.css?v=3.0" />
+  <link rel="stylesheet" href="./index.css?v=3.1" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
@@ -465,39 +465,58 @@
                 <h3 class="panel-title" id="pantry-heading">Tus insumos en casa</h3>
                 <span class="panel-count tabular" id="pantry-count-badge">0 insumos</span>
               </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn-secondary" id="pantry-basic-btn">Cargar despensa básica</button>
-                <button type="button" class="btn-danger-ghost" id="pantry-clear-btn">Limpiar</button>
-              </div>
+              <button type="button" class="btn-danger-ghost" id="pantry-clear-btn">Limpiar despensa</button>
             </div>
 
-            <form class="pantry-form-wrap" id="pantry-add-form">
-              <label for="pantry-text-input" class="field-micro-label">Añadir insumos escritos (separados por coma)</label>
-              <div class="pantry-input-row">
+            <div class="pantry-presets-row" id="pantry-presets-row" aria-label="Despensas rápidas por perfil"></div>
+
+            <div class="pantry-tools-grid">
+              <form class="pantry-form-wrap" id="pantry-add-form">
+                <label for="pantry-text-input" class="field-micro-label">Añadir insumos escritos (separados por coma)</label>
+                <div class="pantry-input-row">
+                  <input
+                    type="text"
+                    id="pantry-text-input"
+                    class="field-input"
+                    placeholder="Ej: pollo, caballa, quinua, palta, lentejas"
+                    autocomplete="off"
+                  />
+                  <button type="submit" class="btn-primary" id="pantry-add-btn">Añadir</button>
+                </div>
+              </form>
+
+              <div class="form-field">
+                <label for="pantry-filter-input">Filtrar lista de insumos (94)</label>
                 <input
                   type="text"
-                  id="pantry-text-input"
+                  id="pantry-filter-input"
                   class="field-input"
-                  placeholder="Ej: pollo, huevos, arroz, palta, camote, avena"
+                  placeholder="Ej: soya, sin gluten, pota, queso..."
                   autocomplete="off"
                 />
-                <button type="submit" class="btn-primary" id="pantry-add-btn">Añadir insumos</button>
               </div>
-            </form>
+            </div>
 
             <div class="pantry-extras-row" id="pantry-extra-chips" hidden></div>
             <div class="pantry-groups" id="pantry-groups"></div>
           </section>
 
-          <div class="catalog-pills-row" id="recipe-meal-filters" style="margin-bottom: 18px;">
-            <button type="button" class="cat-pill active" data-recipe-meal="all">Todas las comidas</button>
-            <button type="button" class="cat-pill" data-recipe-meal="desayuno">Desayuno</button>
-            <button type="button" class="cat-pill" data-recipe-meal="principal">Almuerzo / Cena</button>
-            <button type="button" class="cat-pill" data-recipe-meal="snack">Snack / Post-entreno</button>
+          <div class="recipe-filters-stack">
+            <div class="recipe-filter-group" id="recipe-meal-filters" role="group" aria-label="Filtrar por momento del día">
+              <span class="pantry-presets-label">Momento:</span>
+              <button type="button" class="cat-pill active" data-recipe-meal="all" aria-pressed="true">Todas las comidas</button>
+              <button type="button" class="cat-pill" data-recipe-meal="desayuno" aria-pressed="false">Desayuno</button>
+              <button type="button" class="cat-pill" data-recipe-meal="principal" aria-pressed="false">Almuerzo / Cena</button>
+              <button type="button" class="cat-pill" data-recipe-meal="snack" aria-pressed="false">Snack / Post-entreno</button>
+            </div>
+
+            <div class="recipe-filter-group" id="recipe-diet-filters" role="group" aria-label="Filtrar por necesidad alimentaria"></div>
           </div>
 
           <div id="recipe-plan-container" style="margin-bottom: 20px;"></div>
+          <div class="recipes-results-head" id="recipes-results-head" hidden></div>
           <div id="recipes-results-grid" class="recipes-grid"></div>
+          <div class="recipes-more-wrap" id="recipes-more-wrap" hidden></div>
         </section>
 
         <!-- View 3: Nutrition catalog -->
@@ -852,6 +871,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=3.0"></script>
+  <script type="module" src="./js/app.js?v=3.1"></script>
 </body>
 </html>

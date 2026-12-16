@@ -42,6 +42,9 @@ import {
 import {
   PANTRY_GROUPS,
   BASIC_PANTRY_PRESET,
+  PANTRY_PRESETS,
+  DIET_FILTERS,
+  DIET_TAG_LABELS,
   resolvePantryText,
   generateRecipesForPantry
 } from './recipes.js';
@@ -83,6 +86,10 @@ const state = {
 
   recipeMode: 'remaining',
   recipeMealFilter: 'all',
+  recipeDietFilter: 'all',
+  pantryFilterQuery: '',
+  recipeLimit: 12,
+  pantryCollapsedGroups: new Set(),
 
   searchQuery: '',
   searchParsed: null,
@@ -1422,27 +1429,78 @@ function computeRecipeTarget() {
   };
 }
 
+function normalizeFilterStr(str = '') {
+  return String(str)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function renderPantryPresets() {
+  const container = $('pantry-presets-row');
+  if (!container) return;
+  container.innerHTML = '<span class="pantry-presets-label">Despensas rápidas:</span>' +
+    PANTRY_PRESETS.map(pr => `
+      <button type="button" class="btn-secondary pantry-preset-btn" data-pantry-preset="${pr.id}">${escapeHtml(pr.label)}</button>
+    `).join('');
+}
+
+function renderDietFilters() {
+  const container = $('recipe-diet-filters');
+  if (!container) return;
+  container.innerHTML = '<span class="pantry-presets-label">Perfil o necesidad:</span>' +
+    DIET_FILTERS.map(df => {
+      const active = state.recipeDietFilter === df.id;
+      return `<button type="button" class="smart-filter-pill${active ? ' active' : ''}" data-recipe-diet="${df.id}" aria-pressed="${active}">${escapeHtml(df.label)}</button>`;
+    }).join('');
+}
+
 function renderPantrySelector() {
   const selected = new Set(state.pantry);
   const n = state.pantry.length;
   $('pantry-count-badge').textContent = `${n} ${n === 1 ? 'insumo' : 'insumos'}`;
 
-  $('pantry-groups').innerHTML = PANTRY_GROUPS.map(group => `
-    <div class="pantry-group">
-      <span class="pantry-group-title">${escapeHtml(group.label)}</span>
-      <div class="pantry-chips">
-        ${group.items.map(item => {
-          const isSel = selected.has(item.foodId);
-          return `
-            <button type="button" class="pantry-chip${isSel ? ' selected' : ''}" data-pantry-id="${item.foodId}" aria-pressed="${isSel}">
-              ${isSel ? '<span aria-hidden="true">✓</span>' : ''}
-              <span>${escapeHtml(item.label)}</span>
-            </button>
-          `;
-        }).join('')}
-      </div>
+  const q = normalizeFilterStr(state.pantryFilterQuery);
+  const groupsHtml = PANTRY_GROUPS.map(group => {
+    const visibleItems = q
+      ? group.items.filter(item => normalizeFilterStr(item.label).includes(q))
+      : group.items;
+
+    if (q && visibleItems.length === 0) return '';
+
+    const selCount = group.items.filter(item => selected.has(item.foodId)).length;
+    const isOpen = q ? true : !state.pantryCollapsedGroups.has(group.id);
+    const metaTxt = selCount > 0
+      ? `${selCount} de ${group.items.length} seleccionados`
+      : `${group.items.length} opciones`;
+
+    return `
+      <details class="pantry-group-details" data-pantry-group-id="${group.id}"${isOpen ? ' open' : ''}>
+        <summary class="pantry-group-summary">
+          <span>${escapeHtml(group.label)}</span>
+          <span class="pantry-group-meta tabular">${metaTxt} ▾</span>
+        </summary>
+        <div class="pantry-chips">
+          ${visibleItems.map(item => {
+            const isSel = selected.has(item.foodId);
+            return `
+              <button type="button" class="pantry-chip${isSel ? ' selected' : ''}" data-pantry-id="${item.foodId}" aria-pressed="${isSel}">
+                ${isSel ? '<span aria-hidden="true">✓</span>' : ''}
+                <span>${escapeHtml(item.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </details>
+    `;
+  }).filter(Boolean).join('');
+
+  $('pantry-groups').innerHTML = groupsHtml || `
+    <div class="search-empty-state" style="padding:14px;">
+      No hay coincidencias para "${escapeHtml(state.pantryFilterQuery)}" en la lista rápida. Puedes añadirlo arriba en "Añadir insumos escritos".
     </div>
-  `).join('');
+  `;
 
   const extras = state.pantry.filter(id => !PRESET_PANTRY_IDS.has(id));
   const extrasEl = $('pantry-extra-chips');
@@ -1483,33 +1541,45 @@ function renderRecipesView() {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
 
+  renderPantryPresets();
+  renderDietFilters();
   renderPantrySelector();
 
   const planContainer = $('recipe-plan-container');
+  const resultsHead = $('recipes-results-head');
   const grid = $('recipes-results-grid');
+  const moreWrap = $('recipes-more-wrap');
 
   if (state.pantry.length === 0) {
     planContainer.innerHTML = '';
+    resultsHead.hidden = true;
+    moreWrap.hidden = true;
     grid.innerHTML = `
       <div class="panel-card search-empty-state" style="grid-column:1/-1; padding:32px 20px;">
         <h3 style="margin:0 0 8px; font-family:var(--font-display); font-size:1.2rem; color:var(--ink);">Indica qué tienes en tu cocina</h3>
-        <p style="margin:0 auto 16px; max-width:48ch; color:var(--ink-secondary);">
-          Marca arriba tus insumos disponibles o escríbelos separados por coma para calcular recetas con gramos exactos según tus macros.
+        <p style="margin:0 auto 16px; max-width:52ch; color:var(--ink-secondary);">
+          Elige una de las despensas rápidas (básica, económica, vegetariana/vegana, sin gluten o alta proteína) o marca tus insumos arriba para calcular recetas con gramos exactos.
         </p>
-        <button type="button" class="btn-primary" id="recipes-empty-basic-btn">Cargar despensa básica (14 insumos)</button>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button type="button" class="btn-primary" data-empty-preset="basica">Cargar despensa básica</button>
+          <button type="button" class="btn-secondary" data-empty-preset="economica">Probar despensa económica</button>
+          <button type="button" class="btn-secondary" data-empty-preset="vegetal">Probar vegetariana / vegana</button>
+        </div>
       </div>
     `;
     return;
   }
 
   const loggedMeals = [...new Set(getDayEntries().map(e => e.meal))];
-  const { plan, recipes } = generateRecipesForPantry({
+  const { plan, recipes, totalMatches } = generateRecipesForPantry({
     pantryIds: state.pantry,
     target,
     mealFilter: state.recipeMealFilter,
+    dietFilter: state.recipeDietFilter,
     mode: state.recipeMode,
     loggedMeals,
-    customFoods: state.customFoods
+    customFoods: state.customFoods,
+    limit: state.recipeLimit
   });
 
   planContainer._plan = plan;
@@ -1517,6 +1587,9 @@ function renderRecipesView() {
 
   if (plan && plan.meals.length >= 2) {
     const planScopeText = state.recipeMode === 'full-day' ? 'para tu día completo' : 'para cerrar tu día';
+    const dietBadge = state.recipeDietFilter !== 'all'
+      ? `<span class="recipe-badge meta-pill">${escapeHtml(DIET_TAG_LABELS[state.recipeDietFilter] || state.recipeDietFilter)}</span>`
+      : '';
     planContainer.innerHTML = `
       <section class="plan-card" aria-label="Plan sugerido para cerrar tus macros">
         <div class="plan-head">
@@ -1524,6 +1597,7 @@ function renderRecipesView() {
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
               <span class="recipe-badge match-full">100% con tus insumos</span>
               <span class="recipe-badge fit-score tabular">${plan.macroFitPct}% ajuste a tus macros</span>
+              ${dietBadge}
             </div>
             <h3 class="plan-title">Plan sugerido (${plan.meals.length} comidas) ${planScopeText}</h3>
             <div class="plan-sub tabular">
@@ -1563,13 +1637,25 @@ function renderRecipesView() {
   }
 
   if (recipes.length === 0) {
+    resultsHead.hidden = true;
+    moreWrap.hidden = true;
+    const filterMsg = state.recipeDietFilter !== 'all'
+      ? `No encontramos recetas del perfil "${DIET_TAG_LABELS[state.recipeDietFilter] || state.recipeDietFilter}" con los insumos marcados. Agrega insumos compatibles (por ejemplo legumbres, tofu, verduras o granos sin gluten) o cambia el perfil.`
+      : 'Con esos insumos aún no alcanza para armar una receta completa. Agrega al menos 1 proteína (ej. pollo, huevos, atún, lentejas o tofu) y 1 carbohidrato (ej. arroz, avena, papa o quinua).';
     grid.innerHTML = `
       <div class="panel-card search-empty-state" style="grid-column:1/-1;">
-        Con esos insumos aún no alcanza para armar una receta completa. Agrega al menos 1 proteína (ej. pollo, huevos, atún) y 1 carbohidrato (ej. arroz, avena, papa).
+        <p style="margin:0 0 12px;">${escapeHtml(filterMsg)}</p>
+        ${state.recipeDietFilter !== 'all' ? '<button type="button" class="btn-secondary" id="reset-diet-filter-btn">Ver todos los perfiles</button>' : ''}
       </div>
     `;
     return;
   }
+
+  resultsHead.hidden = false;
+  resultsHead.innerHTML = `
+    <span class="tabular">Mostrando ${recipes.length} de ${totalMatches} ${totalMatches === 1 ? 'receta compatible' : 'recetas compatibles'}</span>
+    ${state.recipeDietFilter !== 'all' ? '<button type="button" class="link-btn" id="clear-diet-head-btn">Quitar filtro de perfil</button>' : ''}
+  `;
 
   grid.innerHTML = recipes.map((rec, idx) => {
     const macroKcal = rec.totals.p * 4 + rec.totals.c * 4 + rec.totals.f * 9;
@@ -1581,6 +1667,12 @@ function renderRecipesView() {
       ? '<span class="recipe-badge match-full">✓ 100% tus insumos</span>'
       : `<span class="recipe-badge match-near">Te falta: ${escapeHtml(rec.missingFoods[0].split('(')[0].trim())}</span>`;
 
+    const visibleDietTags = (rec.tags || [])
+      .filter(t => t !== 'rapido' && DIET_TAG_LABELS[t])
+      .slice(0, 2)
+      .map(t => `<span class="recipe-badge meta-pill">${escapeHtml(DIET_TAG_LABELS[t])}</span>`)
+      .join('');
+
     return `
       <article class="recipe-card">
         <div>
@@ -1588,6 +1680,7 @@ function renderRecipesView() {
             <span class="recipe-badge meta-pill">${MEAL_META[rec.mealType]?.label || 'Comida'} · ${rec.timeMin} min</span>
             ${matchBadge}
             <span class="recipe-badge fit-score tabular">${rec.macroFitPct}% ajuste</span>
+            ${visibleDietTags}
           </div>
           <h3 class="recipe-card-title">${escapeHtml(rec.title)}</h3>
 
@@ -1646,6 +1739,24 @@ function renderRecipesView() {
       </article>
     `;
   }).join('');
+
+  if (totalMatches > recipes.length) {
+    moreWrap.hidden = false;
+    moreWrap.innerHTML = `<button type="button" class="btn-secondary" id="recipes-show-more-btn">Ver más recetas (${totalMatches - recipes.length} restantes)</button>`;
+  } else {
+    moreWrap.hidden = true;
+    moreWrap.innerHTML = '';
+  }
+}
+
+function applyPantryPreset(presetId) {
+  const preset = PANTRY_PRESETS.find(p => p.id === presetId);
+  if (!preset) return;
+  state.pantry = [...preset.items];
+  state.recipeLimit = 12;
+  savePantry(state.pantry);
+  renderRecipesView();
+  showToast(`Cargada "${preset.label}" (${preset.items.length} insumos)`);
 }
 
 function togglePantryItem(foodId) {
@@ -1673,8 +1784,36 @@ function bindRecipesEvents() {
     const btn = e.target.closest('[data-recipe-meal]');
     if (!btn) return;
     state.recipeMealFilter = btn.dataset.recipeMeal;
+    state.recipeLimit = 12;
     renderRecipesView();
   });
+
+  $('recipe-diet-filters').addEventListener('click', e => {
+    const btn = e.target.closest('[data-recipe-diet]');
+    if (!btn) return;
+    state.recipeDietFilter = btn.dataset.recipeDiet;
+    state.recipeLimit = 12;
+    renderRecipesView();
+  });
+
+  $('pantry-presets-row').addEventListener('click', e => {
+    const btn = e.target.closest('[data-pantry-preset]');
+    if (btn) applyPantryPreset(btn.dataset.pantryPreset);
+  });
+
+  $('pantry-filter-input').addEventListener('input', e => {
+    state.pantryFilterQuery = e.target.value;
+    renderPantrySelector();
+  });
+
+  $('pantry-groups').addEventListener('toggle', e => {
+    const details = e.target;
+    if (!(details instanceof HTMLDetailsElement)) return;
+    const gid = details.dataset.pantryGroupId;
+    if (!gid || state.pantryFilterQuery.trim()) return;
+    if (details.open) state.pantryCollapsedGroups.delete(gid);
+    else state.pantryCollapsedGroups.add(gid);
+  }, true);
 
   $('pantry-groups').addEventListener('click', e => {
     const chip = e.target.closest('[data-pantry-id]');
@@ -1686,15 +1825,9 @@ function bindRecipesEvents() {
     if (chip) togglePantryItem(chip.dataset.pantryId);
   });
 
-  $('pantry-basic-btn').addEventListener('click', () => {
-    state.pantry = [...new Set([...state.pantry, ...BASIC_PANTRY_PRESET])];
-    savePantry(state.pantry);
-    renderRecipesView();
-    showToast('Despensa básica cargada');
-  });
-
   $('pantry-clear-btn').addEventListener('click', () => {
     state.pantry = [];
+    state.recipeLimit = 12;
     savePantry(state.pantry);
     renderRecipesView();
     showToast('Despensa limpiada');
@@ -1717,7 +1850,22 @@ function bindRecipesEvents() {
     } else if (matchedIds.length > 0 && unmatched.length > 0) {
       showToast(`Añadidos ${matchedIds.length} insumos (no reconocido: ${unmatched.join(', ')})`);
     } else {
-      showToast(`No reconocimos "${raw}". Prueba nombres simples como pollo, arroz o palta`);
+      showToast(`No reconocimos "${raw}". Prueba nombres simples como pollo, caballa, arroz o palta`);
+    }
+  });
+
+  $('recipes-results-head').addEventListener('click', e => {
+    if (e.target.id === 'clear-diet-head-btn') {
+      state.recipeDietFilter = 'all';
+      state.recipeLimit = 12;
+      renderRecipesView();
+    }
+  });
+
+  $('recipes-more-wrap').addEventListener('click', e => {
+    if (e.target.id === 'recipes-show-more-btn') {
+      state.recipeLimit += 18;
+      renderRecipesView();
     }
   });
 
@@ -1739,11 +1887,15 @@ function bindRecipesEvents() {
   });
 
   $('recipes-results-grid').addEventListener('click', e => {
-    if (e.target.id === 'recipes-empty-basic-btn') {
-      state.pantry = [...BASIC_PANTRY_PRESET];
-      savePantry(state.pantry);
+    const emptyPreset = e.target.closest('[data-empty-preset]');
+    if (emptyPreset) {
+      applyPantryPreset(emptyPreset.dataset.emptyPreset);
+      return;
+    }
+    if (e.target.id === 'reset-diet-filter-btn') {
+      state.recipeDietFilter = 'all';
+      state.recipeLimit = 12;
       renderRecipesView();
-      showToast('Despensa básica cargada');
       return;
     }
     const btn = e.target.closest('[data-log-recipe]');

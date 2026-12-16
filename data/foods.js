@@ -181,6 +181,46 @@ export const FOODS_DB = [
     units: [{ label: 'porción', g: 100 }, { label: 'cucharada', g: 20 }]
   },
   {
+    id: 'conserva-caballa',
+    name: 'Filete de caballa / jurel en lata (escurrido)',
+    cat: 'proteinas',
+    aliases: ['caballa en lata', 'filete de caballa', 'conserva de pescado', 'jurel en lata'],
+    kcal: 182, p: 23.2, c: 0.0, f: 9.6, fiber: 0, sugar: 0,
+    units: [{ label: 'lata escurrida', g: 120 }, { label: 'porción', g: 100 }]
+  },
+  {
+    id: 'pota-calamar',
+    name: 'Pota / Calamar (cocido)',
+    cat: 'proteinas',
+    aliases: ['pota', 'calamar', 'squid', 'chicharron de pota sin empanizar'],
+    kcal: 92, p: 15.6, c: 3.1, f: 1.4, fiber: 0, sugar: 0,
+    units: [{ label: 'porción', g: 150 }, { label: 'taza', g: 140 }]
+  },
+  {
+    id: 'anchoveta-pejerrey',
+    name: 'Anchoveta / Pejerrey (cocido o en conserva)',
+    cat: 'proteinas',
+    aliases: ['anchoveta', 'pejerrey', 'anchovies', 'pescado chico'],
+    kcal: 190, p: 24.0, c: 0.0, f: 10.0, fiber: 0, sugar: 0,
+    units: [{ label: 'porción', g: 100 }, { label: 'lata escurrida', g: 95 }]
+  },
+  {
+    id: 'mollejitas-pollo',
+    name: 'Mollejitas de pollo (cocidas)',
+    cat: 'proteinas',
+    aliases: ['mollejitas', 'molleja', 'chicken gizzard'],
+    kcal: 154, p: 30.4, c: 0.0, f: 2.7, fiber: 0, sugar: 0,
+    units: [{ label: 'porción', g: 120 }]
+  },
+  {
+    id: 'salchicha-pavo',
+    name: 'Salchicha / Hot dog de pavo o pollo',
+    cat: 'proteinas',
+    aliases: ['hot dog pavo', 'salchicha pollo', 'frankfurter pavo'],
+    kcal: 148, p: 13.5, c: 3.5, f: 8.8, fiber: 0, sugar: 1.5,
+    units: [{ label: 'unidad', g: 45 }, { label: '2 unidades', g: 90 }]
+  },
+  {
     id: 'tofu-firme',
     name: 'Tofu firme',
     cat: 'proteinas',
@@ -295,6 +335,22 @@ export const FOODS_DB = [
     units: [{ label: 'vaso (240 ml)', g: 240 }]
   },
   {
+    id: 'leche-sin-lactosa',
+    name: 'Leche deslactosada semidescremada',
+    cat: 'lacteos',
+    aliases: ['leche sin lactosa', 'lactose free milk', 'leche light sin lactosa'],
+    kcal: 46, p: 3.3, c: 4.8, f: 1.5, fiber: 0, sugar: 4.8, liquid: true,
+    units: [{ label: 'vaso (240 ml)', g: 240 }]
+  },
+  {
+    id: 'yogurt-vegetal-soya',
+    name: 'Yogurt vegetal de soya / coco sin azúcar',
+    cat: 'lacteos',
+    aliases: ['yogur vegano', 'yogurt de soya', 'yogurt vegetal', 'soy yogurt'],
+    kcal: 54, p: 4.0, c: 3.2, f: 2.6, fiber: 0.6, sugar: 1.8,
+    units: [{ label: 'envase individual', g: 150 }, { label: 'taza', g: 200 }]
+  },
+  {
     id: 'yogurt-griego-natural',
     name: 'Yogurt griego natural (sin azúcar)',
     cat: 'lacteos',
@@ -324,6 +380,14 @@ export const FOODS_DB = [
     cat: 'lacteos',
     aliases: ['queso blanco', 'queso serrano', 'fresh cheese'],
     kcal: 240, p: 17.5, c: 2.5, f: 18.0, fiber: 0, sugar: 1.0,
+    units: [{ label: 'tajada', g: 30 }, { label: 'porción', g: 50 }]
+  },
+  {
+    id: 'queso-fresco-light',
+    name: 'Queso fresco light / bajo en grasa',
+    cat: 'lacteos',
+    aliases: ['queso light', 'queso diet', 'queso descremado'],
+    kcal: 158, p: 19.5, c: 3.0, f: 7.5, fiber: 0, sugar: 1.5,
     units: [{ label: 'tajada', g: 30 }, { label: 'porción', g: 50 }]
   },
   {
@@ -631,6 +695,70 @@ export const FOODS_DB = [
     aliases: ['couscous'],
     kcal: 112, p: 3.8, c: 23.2, f: 0.2, fiber: 1.4, sugar: 0.1,
     units: [{ label: 'taza cocida', g: 157 }]
+  },
+  {
+    id: 'habas-cocidas',
+    name: 'Habas (frescas o secas cocidas)',
+    cat: 'carbohidratos',
+    aliases: ['haba', 'habas verdes', 'fava beans'],
+    kcal: 110, p: 7.6, c: 19.6, f: 0.4, fiber: 5.4, sugar: 1.8,
+    units: [{ label: 'taza cocida', g: 170 }, { label: 'porción', g: 120 }]
+  },
+  {
+    id: 'trigo-mote',
+    name: 'Trigo mote / Trigo pelado (cocido)',
+    cat: 'carbohidratos',
+    aliases: ['trigo', 'guiso de trigo', 'trigo cocido'],
+    kcal: 128, p: 4.2, c: 27.5, f: 0.6, fiber: 3.8, sugar: 0.4,
+    units: [{ label: 'taza cocida', g: 170 }, { label: 'porción', g: 150 }]
+  },
+  {
+    id: 'maiz-mote',
+    name: 'Mote de maíz (cocido)',
+    cat: 'carbohidratos',
+    aliases: ['mote', 'maiz pelado', 'hominy'],
+    kcal: 118, p: 2.9, c: 25.0, f: 1.2, fiber: 2.8, sugar: 0.8,
+    units: [{ label: 'taza cocida', g: 165 }]
+  },
+  {
+    id: 'olluco-cocido',
+    name: 'Olluco (cocido)',
+    cat: 'carbohidratos',
+    aliases: ['olluquito', 'ulluco'],
+    kcal: 62, p: 1.1, c: 14.3, f: 0.1, fiber: 1.8, sugar: 1.5,
+    units: [{ label: 'taza', g: 150 }]
+  },
+  {
+    id: 'harina-avena',
+    name: 'Harina de avena',
+    cat: 'carbohidratos',
+    aliases: ['oat flour', 'avena molida'],
+    kcal: 389, p: 16.9, c: 66.3, f: 6.9, fiber: 10.6, sugar: 1.0,
+    units: [{ label: 'media taza', g: 50 }, { label: 'cucharada', g: 10 }]
+  },
+  {
+    id: 'pan-sin-gluten',
+    name: 'Pan de molde sin gluten',
+    cat: 'carbohidratos',
+    aliases: ['pan gluten free', 'gluten free bread', 'pan celiaco'],
+    kcal: 245, p: 4.8, c: 46.5, f: 4.5, fiber: 4.0, sugar: 3.5,
+    units: [{ label: 'rebanada', g: 30 }, { label: '2 rebanadas', g: 60 }]
+  },
+  {
+    id: 'fideos-arroz',
+    name: 'Fideos de arroz (cocidos, sin gluten)',
+    cat: 'carbohidratos',
+    aliases: ['rice noodles', 'tallarines de arroz', 'fideos sin gluten'],
+    kcal: 109, p: 1.8, c: 24.0, f: 0.2, fiber: 1.0, sugar: 0.1,
+    units: [{ label: 'taza cocida', g: 175 }, { label: 'plato', g: 200 }]
+  },
+  {
+    id: 'tostadas-integrales',
+    name: 'Tostadas integrales / crackers integrales',
+    cat: 'carbohidratos',
+    aliases: ['tostadas', 'galletas integrales', 'whole grain crackers'],
+    kcal: 395, p: 11.5, c: 72.0, f: 6.5, fiber: 8.5, sugar: 3.0,
+    units: [{ label: 'porción (4 unid)', g: 30 }, { label: 'unidad', g: 8 }]
   },
 
   // ======================== FRUTAS ========================
@@ -940,6 +1068,46 @@ export const FOODS_DB = [
     kcal: 22, p: 1.1, c: 4.5, f: 0.2, fiber: 1.8, sugar: 2.0,
     units: [{ label: 'plato mediano', g: 150 }, { label: 'bowl grande', g: 250 }]
   },
+  {
+    id: 'repollo-col',
+    name: 'Col / Repollo (crudo o cocido)',
+    cat: 'verduras',
+    aliases: ['col', 'repollo', 'cabbage', 'col morada'],
+    kcal: 25, p: 1.3, c: 5.8, f: 0.1, fiber: 2.5, sugar: 3.2,
+    units: [{ label: 'taza picada', g: 89 }, { label: 'porción', g: 100 }]
+  },
+  {
+    id: 'acelga',
+    name: 'Acelga (fresca o cocida)',
+    cat: 'verduras',
+    aliases: ['acelgas', 'swiss chard'],
+    kcal: 20, p: 1.9, c: 4.1, f: 0.1, fiber: 2.1, sugar: 1.1,
+    units: [{ label: 'taza cocida', g: 140 }, { label: 'porción', g: 100 }]
+  },
+  {
+    id: 'apio',
+    name: 'Apio fresco',
+    cat: 'verduras',
+    aliases: ['celery', 'tallos de apio'],
+    kcal: 14, p: 0.7, c: 3.0, f: 0.2, fiber: 1.6, sugar: 1.3,
+    units: [{ label: 'tallo grande', g: 60 }, { label: 'taza picada', g: 100 }]
+  },
+  {
+    id: 'caigua',
+    name: 'Caigua fresca / cocida',
+    cat: 'verduras',
+    aliases: ['caigua rellena', 'achojcha'],
+    kcal: 18, p: 0.6, c: 3.9, f: 0.1, fiber: 1.4, sugar: 1.5,
+    units: [{ label: 'unidad mediana', g: 90 }]
+  },
+  {
+    id: 'alcachofa',
+    name: 'Alcachofa (corazón cocido)',
+    cat: 'verduras',
+    aliases: ['artichoke', 'alcachofas'],
+    kcal: 53, p: 2.9, c: 11.9, f: 0.3, fiber: 5.7, sugar: 1.0,
+    units: [{ label: 'unidad mediana', g: 120 }, { label: 'taza corazones', g: 150 }]
+  },
 
   // ======================== GRASAS SALUDABLES ========================
   {
@@ -1053,6 +1221,30 @@ export const FOODS_DB = [
     aliases: ['mayo', 'mayonnaise'],
     kcal: 680, p: 1.0, c: 1.0, f: 75.0, fiber: 0, sugar: 0.6,
     units: [{ label: 'cucharada', g: 15 }]
+  },
+  {
+    id: 'semillas-calabaza',
+    name: 'Semillas de calabaza / girasol (pepitas)',
+    cat: 'grasas',
+    aliases: ['pepitas', 'semillas de girasol', 'pumpkin seeds', 'sunflower seeds'],
+    kcal: 574, p: 29.8, c: 14.7, f: 49.0, fiber: 6.5, sugar: 1.4,
+    units: [{ label: 'puñado', g: 28 }, { label: 'cucharada', g: 10 }]
+  },
+  {
+    id: 'ajonjoli-tahini',
+    name: 'Ajonjolí / Tahini (pasta de sésamo)',
+    cat: 'grasas',
+    aliases: ['tahini', 'sesamo', 'ajonjoli', 'sesame seeds'],
+    kcal: 595, p: 17.0, c: 21.2, f: 53.8, fiber: 9.3, sugar: 0.5,
+    units: [{ label: 'cucharada', g: 15 }]
+  },
+  {
+    id: 'coco-rallado',
+    name: 'Coco rallado sin azúcar',
+    cat: 'grasas',
+    aliases: ['coco seco', 'shredded coconut'],
+    kcal: 660, p: 6.9, c: 23.7, f: 64.5, fiber: 16.3, sugar: 7.4,
+    units: [{ label: 'cucharada', g: 10 }, { label: 'porción', g: 20 }]
   },
 
   // ======================== PLATOS PREPARADOS (PERÚ & INTERNACIONAL) ========================

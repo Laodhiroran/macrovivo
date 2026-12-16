@@ -2231,21 +2231,50 @@ a:hover {
   margin-bottom: 18px;
 }
 
+.pantry-presets-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pantry-presets-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.pantry-preset-btn {
+  min-height: 36px;
+  padding: 5px 11px;
+  font-size: 0.81rem;
+}
+
+.pantry-tools-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+  gap: 12px;
+  margin-bottom: 14px;
+  align-items: end;
+}
+
 .pantry-form-wrap {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 14px;
 }
 
 .pantry-input-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .pantry-input-row .field-input {
-  flex: 1 1 240px;
+  flex: 1 1 200px;
   min-width: 0;
 }
 
@@ -2276,19 +2305,71 @@ a:hover {
 .pantry-groups {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
-.pantry-group {
+.pantry-group-details {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.pantry-group-details:first-child {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.pantry-group-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  padding: 4px 0 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pantry-group-summary::-webkit-details-marker {
+  display: none;
+}
+
+.pantry-group-meta {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.recipe-filters-stack {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
-.pantry-group-title {
-  font-size: 0.8rem;
-  font-weight: 700;
+.recipe-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.recipes-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
   color: var(--ink-secondary);
+}
+
+.recipes-more-wrap {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
 }
 
 .pantry-chips {
@@ -3616,9 +3697,14 @@ a:hover {
   }
 
   .catalog-search-row,
+  .pantry-tools-grid,
   .compare-dual-bars,
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pantry-group-summary {
+    min-height: 44px;
   }
 
   .recipe-mode-pills {
