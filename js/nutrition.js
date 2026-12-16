@@ -376,7 +376,7 @@ function mapOpenFoodFactsProduct(raw) {
   }
 
   const displayName = brand && !normalizeText(rawName).includes(normalizeText(brand))
-    ? `${rawName} — ${brand}`
+    ? `${rawName} (${brand})`
     : rawName;
 
   return {
@@ -400,15 +400,16 @@ function mapOpenFoodFactsProduct(raw) {
 /**
  * Consulta la nube en Open Food Facts (Search-a-licious para texto, v2 para código de barras).
  * Sin headers personalizados para evitar CORS preflight OPTIONS.
+ * Devuelve { items, error } para mostrar un estado de error claro (R-27).
  */
 export async function searchCloudFoods(rawQuery, signal) {
   const parsed = parseQueryInput(rawQuery);
   const query = parsed.isBarcode ? parsed.barcode : parsed.foodQuery;
-  if (!query || query.length < 2) return [];
+  if (!query || query.length < 2) return { items: [], error: null };
 
   const cacheKey = `${parsed.isBarcode ? 'bc' : 'tx'}:${query}`;
   if (cloudCache.has(cacheKey)) {
-    return cloudCache.get(cacheKey);
+    return { items: cloudCache.get(cacheKey), error: null };
   }
 
   try {
@@ -416,7 +417,7 @@ export async function searchCloudFoods(rawQuery, signal) {
     if (parsed.isBarcode) {
       const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(parsed.barcode)}.json?fields=product_name,brands,code,nutriments,serving_size,serving_quantity`;
       const res = await fetch(url, { signal });
-      if (!res.ok) return [];
+      if (!res.ok) return { items: [], error: `Open Food Facts respondió ${res.status}.` };
       const data = await res.json();
       if (data && data.status === 1 && data.product) {
         const item = mapOpenFoodFactsProduct({ ...data.product, code: parsed.barcode });
@@ -425,7 +426,7 @@ export async function searchCloudFoods(rawQuery, signal) {
     } else {
       const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&fields=product_name,brands,code,nutriments,serving_size,serving_quantity&page_size=24&sort_by=unique_scans_n`;
       const res = await fetch(url, { signal });
-      if (!res.ok) return [];
+      if (!res.ok) return { items: [], error: `Open Food Facts respondió ${res.status}.` };
       const data = await res.json();
       const hits = Array.isArray(data?.hits) ? data.hits : [];
       const seen = new Set();
@@ -441,10 +442,10 @@ export async function searchCloudFoods(rawQuery, signal) {
     }
 
     cloudCache.set(cacheKey, mapped);
-    return mapped;
+    return { items: mapped, error: null };
   } catch (err) {
-    if (err.name === 'AbortError') return [];
-    return [];
+    if (err.name === 'AbortError') return { items: [], error: null };
+    return { items: [], error: 'No se pudo conectar con Open Food Facts.' };
   }
 }
 

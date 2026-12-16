@@ -1,11 +1,11 @@
 {
-  "name": "MacroVivo — Calculadora de Macros",
+  "name": "MacroVivo: Calculadora de Macros",
   "short_name": "MacroVivo",
   "description": "Calcula calorías, proteínas, carbohidratos y grasas de cualquier comida al instante desde cualquier dispositivo.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#FAF8F4",
-  "theme_color": "#1E6B47",
+  "background_color": "#F7F4EE",
+  "theme_color": "#113B28",
   "lang": "es",
   "icons": [
     {
