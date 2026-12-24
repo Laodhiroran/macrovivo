@@ -132,14 +132,71 @@ function fmtGrams(n) {
   return Number.isInteger(r) ? `${r}` : r.toFixed(1);
 }
 
+const SVG_CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const SVG_CHEVRON = '<svg class="details-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const SVG_CLOSE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const SVG_MINUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+const SVG_PLUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
+function triggerHaptic(ms = 10) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(ms);
+    }
+  } catch {
+    // Ignore unsupported or blocked haptics
+  }
+}
+
+function pulseElement(el) {
+  if (!el) return;
+  el.classList.remove('goal-pulse');
+  void el.offsetWidth;
+  el.classList.add('goal-pulse');
+}
+
+function isNativeAndroid() {
+  return Boolean(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.());
+}
+
 let toastTimer = null;
-function showToast(message) {
+let toastActionHandler = null;
+
+function hideToast() {
   const el = $('toast');
   if (!el) return;
-  el.textContent = message;
+  el.classList.remove('show');
+  toastActionHandler = null;
+}
+
+function showToast(message, opts = {}) {
+  const el = $('toast');
+  const msgEl = $('toast-msg');
+  const actBtn = $('toast-action');
+  if (!el || !msgEl) return;
+
+  msgEl.textContent = message;
+  toastActionHandler = typeof opts.onAction === 'function' ? opts.onAction : null;
+  if (actBtn) {
+    if (opts.actionLabel && toastActionHandler) {
+      actBtn.textContent = opts.actionLabel;
+      actBtn.hidden = false;
+    } else {
+      actBtn.hidden = true;
+      actBtn.textContent = '';
+    }
+  }
+
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  const duration = opts.duration || (toastActionHandler ? 4800 : 2600);
+  toastTimer = setTimeout(hideToast, duration);
+}
+
+function syncOnlineStatus() {
+  const pill = $('offline-pill');
+  if (!pill) return;
+  pill.hidden = navigator.onLine !== false;
 }
 
 function getDayTotals(dateKey) {
@@ -158,6 +215,21 @@ function getDayTotals(dateKey) {
 
 // Theme, desktop sidebar collapse, mobile drawer, and view routing
 
+function syncNativeStatusBar() {
+  const metaTheme = $('meta-theme-color');
+  const barColor = '#113B28';
+  if (metaTheme) metaTheme.setAttribute('content', barColor);
+  try {
+    const sb = window.Capacitor?.Plugins?.StatusBar;
+    if (sb) {
+      sb.setBackgroundColor?.({ color: barColor }).catch(() => {});
+      sb.setStyle?.({ style: 'DARK' }).catch(() => {});
+    }
+  } catch {
+    // Ignore when running outside native shell
+  }
+}
+
 function applyTheme(theme) {
   state.theme = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', state.theme);
@@ -169,6 +241,7 @@ function applyTheme(theme) {
   $('theme-icon-sun-mob').toggleAttribute('hidden', !isDark);
   $('theme-icon-moon-mob').toggleAttribute('hidden', isDark);
   $('theme-toggle-label').textContent = isDark ? 'Modo claro' : 'Modo oscuro';
+  syncNativeStatusBar();
 }
 
 function applySidebarCollapsed(collapsed) {
@@ -388,6 +461,13 @@ async function runCloudSearch(rawVal) {
     state.cloudAbort.abort();
     state.cloudAbort = null;
   }
+  if (navigator.onLine === false) {
+    state.cloudResults = [];
+    state.cloudError = 'offline';
+    state.cloudLoading = false;
+    renderSearchResults();
+    return;
+  }
   const controller = new AbortController();
   state.cloudAbort = controller;
   state.cloudLoading = true;
@@ -434,10 +514,13 @@ function handleSearchInput(rawVal) {
   state.highlightIndex = results.length > 0 ? 0 : -1;
 
   const queryForCloud = parsed.isBarcode ? parsed.barcode : parsed.foodQuery;
-  state.cloudLoading = queryForCloud.length >= 2;
+  state.cloudLoading = queryForCloud.length >= 2 && navigator.onLine !== false;
+  if (queryForCloud.length >= 2 && navigator.onLine === false) {
+    state.cloudError = 'offline';
+  }
   renderSearchResults();
 
-  if (queryForCloud.length >= 2) {
+  if (queryForCloud.length >= 2 && navigator.onLine !== false) {
     state.cloudDebounce = setTimeout(() => {
       if (state.inspector || document.activeElement !== $('food-search-input')) return;
       runCloudSearch(rawVal);
@@ -510,10 +593,13 @@ function renderSearchResults() {
       <div class="cloud-loading"><span class="spinner" aria-hidden="true"></span> Buscando marcas y productos en Open Food Facts...</div>
     `;
   } else if (state.cloudError) {
+    const offlineMsg = state.cloudError === 'offline'
+      ? 'Sin conexión a internet. Tu catálogo local (205 alimentos) y 70 recetas siguen activos.'
+      : 'No pudimos consultar la nube. Revisa tu conexión o usa la base local.';
     html += `
       <div class="results-section-head"><span>Open Food Facts (nube)</span></div>
       <div class="cloud-error-state" role="alert">
-        <span>No pudimos consultar la nube. Revisa tu conexión o usa la base local.</span>
+        <span>${offlineMsg}</span>
         <button type="button" class="btn-secondary" id="cloud-retry-btn">Reintentar</button>
       </div>
     `;
@@ -630,10 +716,10 @@ function renderInspector() {
   $('ins-c').textContent = `${fmtGrams(macros.c)}g`;
   $('ins-f').textContent = `${fmtGrams(macros.f)}g`;
 
-  $('ins-kcal-goal').textContent = `${g.kcal > 0 ? Math.round((macros.kcal / g.kcal) * 100) : 0}% meta`;
-  $('ins-p-goal').textContent = `${g.p > 0 ? Math.round((macros.p / g.p) * 100) : 0}% meta`;
-  $('ins-c-goal').textContent = `${g.c > 0 ? Math.round((macros.c / g.c) * 100) : 0}% meta`;
-  $('ins-f-goal').textContent = `${g.f > 0 ? Math.round((macros.f / g.f) * 100) : 0}% meta`;
+  $('ins-kcal-goal').textContent = `${g.kcal > 0 ? Math.round((macros.kcal / g.kcal) * 100) : 0}%`;
+  $('ins-p-goal').textContent = `${g.p > 0 ? Math.round((macros.p / g.p) * 100) : 0}%`;
+  $('ins-c-goal').textContent = `${g.c > 0 ? Math.round((macros.c / g.c) * 100) : 0}%`;
+  $('ins-f-goal').textContent = `${g.f > 0 ? Math.round((macros.f / g.f) * 100) : 0}%`;
 
   $('ins-bar-p').style.width = `${macros.pctP}%`;
   $('ins-bar-c').style.width = `${macros.pctC}%`;
@@ -689,6 +775,7 @@ function addEntryToDay(food, grams, meal, skipRender = false) {
   if (!skipRender) {
     saveAllLogs(state.logs);
     renderDayWorkspace();
+    triggerHaptic(10);
   }
 }
 
@@ -701,10 +788,25 @@ function updateEntryGrams(uid, newGrams) {
 }
 
 function removeEntry(uid) {
-  state.logs[state.dateKey] = getDayEntries().filter(e => e.uid !== uid);
+  const targetDate = state.dateKey;
+  const prevEntries = [...getDayEntries(targetDate)];
+  const removed = prevEntries.find(e => e.uid === uid);
+  if (!removed) return;
+
+  state.logs[targetDate] = prevEntries.filter(e => e.uid !== uid);
   saveAllLogs(state.logs);
   renderDayWorkspace();
-  showToast('Comida eliminada');
+  triggerHaptic(10);
+  showToast(`Eliminado: ${removed.food.name}`, {
+    actionLabel: 'Deshacer',
+    onAction: () => {
+      state.logs[targetDate] = prevEntries;
+      saveAllLogs(state.logs);
+      renderDayWorkspace();
+      triggerHaptic(12);
+      showToast('Comida restaurada');
+    }
+  });
 }
 
 function renderMealCards() {
@@ -748,13 +850,13 @@ function renderMealCards() {
               </button>
               <div class="entry-controls">
                 <div class="entry-gram-box">
-                  <button type="button" class="entry-gram-btn" data-entry-action="dec" data-uid="${entry.uid}" aria-label="Restar 10 ${u} a ${safeName}">−</button>
+                  <button type="button" class="entry-gram-btn" data-entry-action="dec" data-uid="${entry.uid}" aria-label="Restar 10 ${u} a ${safeName}">${SVG_MINUS}</button>
                   <label class="entry-gram-label">
                     <span class="sr-only">Cantidad de ${safeName}</span>
                     <input type="number" class="entry-gram-input tabular" data-entry-action="input" data-uid="${entry.uid}" value="${fmtGrams(entry.grams)}" min="1" step="any" />
                     <span class="entry-unit-suffix">${u}</span>
                   </label>
-                  <button type="button" class="entry-gram-btn" data-entry-action="inc" data-uid="${entry.uid}" aria-label="Sumar 10 ${u} a ${safeName}">+</button>
+                  <button type="button" class="entry-gram-btn" data-entry-action="inc" data-uid="${entry.uid}" aria-label="Sumar 10 ${u} a ${safeName}">${SVG_PLUS}</button>
                 </div>
                 <button type="button" class="entry-remove-btn" data-entry-action="remove" data-uid="${entry.uid}" aria-label="Eliminar ${safeName}">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -813,11 +915,20 @@ function renderWaterWidget() {
 }
 
 function setWaterMl(newMl) {
+  const prevMl = state.water[state.dateKey] || 0;
+  const goalMl = state.goals.waterMl || 2000;
   const clamped = Math.max(0, Math.min(8000, Math.round(newMl)));
   state.water[state.dateKey] = clamped;
   saveAllWater(state.water);
   renderWaterWidget();
   renderHeroEnergy(getDayTotals(state.dateKey));
+  triggerHaptic(8);
+
+  if (prevMl < goalMl && clamped >= goalMl) {
+    pulseElement($('water-badge'));
+    triggerHaptic(18);
+    showToast(`Meta de hidratación alcanzada (${fmtNum(goalMl)} ml)`);
+  }
 }
 
 function renderSevenDayTrend() {
@@ -1479,14 +1590,14 @@ function renderPantrySelector() {
       <details class="pantry-group-details" data-pantry-group-id="${group.id}"${isOpen ? ' open' : ''}>
         <summary class="pantry-group-summary">
           <span>${escapeHtml(group.label)}</span>
-          <span class="pantry-group-meta tabular">${metaTxt} ▾</span>
+          <span class="pantry-group-meta tabular" style="display:inline-flex; align-items:center; gap:5px;">${metaTxt} ${SVG_CHEVRON}</span>
         </summary>
         <div class="pantry-chips">
           ${visibleItems.map(item => {
             const isSel = selected.has(item.foodId);
             return `
               <button type="button" class="pantry-chip${isSel ? ' selected' : ''}" data-pantry-id="${item.foodId}" aria-pressed="${isSel}">
-                ${isSel ? '<span aria-hidden="true">✓</span>' : ''}
+                ${isSel ? SVG_CHECK : ''}
                 <span>${escapeHtml(item.label)}</span>
               </button>
             `;
@@ -1514,7 +1625,7 @@ function renderPantrySelector() {
       extras.map(id => {
         const f = allFoods.find(x => x.id === id);
         const label = f ? f.name : id;
-        return `<button type="button" class="pantry-extra-pill" data-pantry-id="${id}" title="Quitar ${escapeHtml(label)}">${escapeHtml(label)} <span aria-hidden="true">×</span></button>`;
+        return `<button type="button" class="pantry-extra-pill" data-pantry-id="${id}" title="Quitar ${escapeHtml(label)}">${escapeHtml(label)} ${SVG_CLOSE}</button>`;
       }).join('');
   }
 }
@@ -1664,7 +1775,7 @@ function renderRecipesView() {
     const pctF = macroKcal > 0 ? Math.max(0, 100 - pctP - pctC) : 33;
 
     const matchBadge = rec.missingFoods.length === 0
-      ? '<span class="recipe-badge match-full">✓ 100% tus insumos</span>'
+      ? `<span class="recipe-badge match-full" style="display:inline-flex; align-items:center; gap:4px;">${SVG_CHECK} 100% tus insumos</span>`
       : `<span class="recipe-badge match-near">Te falta: ${escapeHtml(rec.missingFoods[0].split('(')[0].trim())}</span>`;
 
     const visibleDietTags = (rec.tags || [])
@@ -1716,7 +1827,7 @@ function renderRecipesView() {
           <details class="recipe-steps-details">
             <summary>
               <span>Ver preparación paso a paso (${rec.steps.length} pasos)</span>
-              <span aria-hidden="true">▾</span>
+              ${SVG_CHEVRON}
             </summary>
             <ol class="recipe-steps-ol">
               ${rec.steps.map(st => `<li>${escapeHtml(st)}</li>`).join('')}
@@ -1826,11 +1937,23 @@ function bindRecipesEvents() {
   });
 
   $('pantry-clear-btn').addEventListener('click', () => {
+    if (state.pantry.length === 0) return;
+    const prevPantry = [...state.pantry];
     state.pantry = [];
     state.recipeLimit = 12;
     savePantry(state.pantry);
     renderRecipesView();
-    showToast('Despensa limpiada');
+    triggerHaptic(10);
+    showToast('Despensa limpiada', {
+      actionLabel: 'Deshacer',
+      onAction: () => {
+        state.pantry = prevPantry;
+        savePantry(state.pantry);
+        renderRecipesView();
+        triggerHaptic(12);
+        showToast('Despensa restaurada');
+      }
+    });
   });
 
   $('pantry-add-form').addEventListener('submit', e => {
@@ -2170,11 +2293,23 @@ function init() {
   $('copy-summary-btn').addEventListener('click', copyDaySummary);
   $('duplicate-yesterday-btn').addEventListener('click', duplicateYesterday);
   $('clear-day-btn').addEventListener('click', () => {
-    if (getDayEntries().length === 0) return;
-    state.logs[state.dateKey] = [];
+    const targetDate = state.dateKey;
+    const prevEntries = [...getDayEntries(targetDate)];
+    if (prevEntries.length === 0) return;
+    state.logs[targetDate] = [];
     saveAllLogs(state.logs);
     renderDayWorkspace();
-    showToast('Día limpiado');
+    triggerHaptic(12);
+    showToast('Día limpiado', {
+      actionLabel: 'Deshacer',
+      onAction: () => {
+        state.logs[targetDate] = prevEntries;
+        saveAllLogs(state.logs);
+        renderDayWorkspace();
+        triggerHaptic(12);
+        showToast('Día restaurado');
+      }
+    });
   });
 
   $('water-glasses-grid').addEventListener('click', e => {
@@ -2275,10 +2410,19 @@ function init() {
     if (!btn) return;
     const id = btn.dataset.cfId;
     if (btn.dataset.cfAction === 'delete') {
+      const prevCustom = [...state.customFoods];
       state.customFoods = state.customFoods.filter(f => f.id !== id);
       saveCustomFoods(state.customFoods);
       renderCustomFoods();
-      showToast('Alimento eliminado');
+      showToast('Alimento eliminado', {
+        actionLabel: 'Deshacer',
+        onAction: () => {
+          state.customFoods = prevCustom;
+          saveCustomFoods(state.customFoods);
+          renderCustomFoods();
+          showToast('Alimento restaurado');
+        }
+      });
     } else if (btn.dataset.cfAction === 'use') {
       const food = state.customFoods.find(f => f.id === id);
       if (food) {
@@ -2288,15 +2432,47 @@ function init() {
     }
   });
 
-  $('export-backup-btn').addEventListener('click', () => {
-    const blob = new Blob([exportBackupData()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `macrovivo-respaldo-${getTodayKey()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Respaldo descargado');
+  $('export-backup-btn').addEventListener('click', async () => {
+    const jsonText = exportBackupData();
+    const filename = `macrovivo-respaldo-${getTodayKey()}.json`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        const file = new File([jsonText], filename, { type: 'application/json' });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ title: 'Respaldo MacroVivo', files: [file] });
+          showToast('Respaldo compartido');
+          return;
+        }
+        if (isNativeAndroid()) {
+          await navigator.share({ title: 'Respaldo MacroVivo', text: jsonText });
+          showToast('Respaldo compartido');
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      const blob = new Blob([jsonText], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Respaldo descargado');
+    } catch {
+      try {
+        await navigator.clipboard.writeText(jsonText);
+        showToast('Respaldo JSON copiado al portapapeles');
+      } catch {
+        showToast('No se pudo exportar el respaldo en este dispositivo');
+      }
+    }
   });
 
   $('import-backup-input').addEventListener('change', async e => {
@@ -2370,15 +2546,72 @@ function init() {
     showToast(`Metas calculadas: ${fmtNum(rec.kcal)} kcal · P ${rec.p}g · C ${rec.c}g · G ${rec.f}g`);
   });
 
+  $('toast-action')?.addEventListener('click', () => {
+    const fn = toastActionHandler;
+    clearTimeout(toastTimer);
+    hideToast();
+    if (typeof fn === 'function') fn();
+  });
+
+  window.addEventListener('online', syncOnlineStatus);
+  window.addEventListener('offline', syncOnlineStatus);
+  syncOnlineStatus();
+
   bindRecipesEvents();
   renderDayWorkspace();
   syncGoalsForm();
+  initCapacitorNative();
 
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  if (!isNativeAndroid() && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
       .then(reg => reg.update().catch(() => {}))
       .catch(() => {});
   }
+}
+
+function initCapacitorNative() {
+  if (!isNativeAndroid()) return;
+  syncNativeStatusBar();
+
+  const capApp = window.Capacitor?.Plugins?.App;
+  if (!capApp?.addListener) return;
+
+  let lastBackTs = 0;
+  capApp.addListener('backButton', () => {
+    if (!$('batch-modal').hidden) {
+      closeBatchModal(false);
+      return;
+    }
+    if (!$('mobile-nav-drawer').hidden) {
+      closeMobileDrawer(false);
+      return;
+    }
+    if (!$('search-results-panel').hidden) {
+      closeSearchDropdown();
+      return;
+    }
+    if (!$('compare-drop-a').hidden || !$('compare-drop-b').hidden) {
+      $('compare-drop-a').hidden = true;
+      $('compare-drop-b').hidden = true;
+      return;
+    }
+    if (!$('inspector-card').hidden) {
+      $('inspector-card').hidden = true;
+      state.inspector = null;
+      return;
+    }
+    if (state.view !== 'calc') {
+      switchView('calc');
+      return;
+    }
+    const now = Date.now();
+    if (now - lastBackTs < 2000) {
+      capApp.exitApp?.();
+    } else {
+      lastBackTs = now;
+      showToast('Pulsa Atrás otra vez para salir', { duration: 1900 });
+    }
+  });
 }
 
 init();

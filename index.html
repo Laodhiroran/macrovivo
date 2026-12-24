@@ -2,16 +2,17 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MacroVivo: Diario de Macros y Recetas en la Nube</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MacroVivo: Diario de Macros y Recetas</title>
   <meta name="description" content="Escribe cualquier comida para conocer sus calorías, proteínas, carbohidratos, grasas y fibra. Arma recetas con los insumos que tienes en casa y lleva tu diario desde cualquier dispositivo." />
-  <meta name="theme-color" content="#113B28" />
+  <meta name="theme-color" id="meta-theme-color" content="#113B28" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="color-scheme" content="light dark" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./index.css?v=3.1" />
+  <link rel="stylesheet" href="./fonts/fonts.css?v=4.0" />
+  <link rel="stylesheet" href="./index.css?v=4.0" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
@@ -128,6 +129,7 @@
           </a>
         </div>
         <div class="mobile-topbar-right">
+          <span class="offline-pill" id="offline-pill" role="status" hidden>Sin conexión</span>
           <span class="streak-chip tabular" id="mob-streak-badge">0 días</span>
           <button type="button" class="icon-btn" id="theme-toggle-mob-btn" aria-label="Cambiar tema claro u oscuro">
             <svg id="theme-icon-sun-mob" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
@@ -283,10 +285,14 @@
                 <div class="stepper-field">
                   <label for="inspector-qty-input" class="field-micro-label">Cantidad</label>
                   <div class="qty-stepper">
-                    <button type="button" class="stepper-btn" id="inspector-dec-btn" aria-label="Disminuir porción">−</button>
+                    <button type="button" class="stepper-btn" id="inspector-dec-btn" aria-label="Disminuir porción">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+                    </button>
                     <input type="number" id="inspector-qty-input" class="qty-input tabular" min="0.1" step="any" value="100" />
                     <span class="unit-label-static" id="inspector-unit-label">g</span>
-                    <button type="button" class="stepper-btn" id="inspector-inc-btn" aria-label="Aumentar porción">+</button>
+                    <button type="button" class="stepper-btn" id="inspector-inc-btn" aria-label="Aumentar porción">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    </button>
                   </div>
                 </div>
 
@@ -313,24 +319,25 @@
                   <div class="macro-tile kcal">
                     <span class="macro-tile-val tabular" id="ins-kcal">0</span>
                     <span class="macro-tile-lbl">kcal</span>
-                    <span class="macro-tile-pct tabular" id="ins-kcal-goal">0% meta</span>
+                    <span class="macro-tile-pct tabular" id="ins-kcal-goal">0%</span>
                   </div>
                   <div class="macro-tile p">
                     <span class="macro-tile-val tabular" id="ins-p">0g</span>
                     <span class="macro-tile-lbl">Proteína</span>
-                    <span class="macro-tile-pct tabular" id="ins-p-goal">0% meta</span>
+                    <span class="macro-tile-pct tabular" id="ins-p-goal">0%</span>
                   </div>
                   <div class="macro-tile c">
                     <span class="macro-tile-val tabular" id="ins-c">0g</span>
                     <span class="macro-tile-lbl">Carbs</span>
-                    <span class="macro-tile-pct tabular" id="ins-c-goal">0% meta</span>
+                    <span class="macro-tile-pct tabular" id="ins-c-goal">0%</span>
                   </div>
                   <div class="macro-tile f">
                     <span class="macro-tile-val tabular" id="ins-f">0g</span>
                     <span class="macro-tile-lbl">Grasas</span>
-                    <span class="macro-tile-pct tabular" id="ins-f-goal">0% meta</span>
+                    <span class="macro-tile-pct tabular" id="ins-f-goal">0%</span>
                   </div>
                 </div>
+                <div class="inspector-goal-note">Porcentaje respecto a tu meta diaria</div>
                 <div class="macro-ratio-bar" aria-label="Distribución calórica del alimento">
                   <div class="ratio-seg p" id="ins-bar-p" style="width: 33%"></div>
                   <div class="ratio-seg c" id="ins-bar-c" style="width: 34%"></div>
@@ -816,26 +823,36 @@
     </div>
   </div>
 
-  <!-- Fixed mobile bottom navigation bar -->
+  <!-- Fixed mobile Material 3 bottom navigation bar (compact width only) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
     <button type="button" class="mob-nav-btn" data-view="calc" aria-selected="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span class="mob-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      </span>
       <span>Diario</span>
     </button>
     <button type="button" class="mob-nav-btn" data-view="recipes" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>
+      <span class="mob-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>
+      </span>
       <span>Recetas</span>
     </button>
     <button type="button" class="mob-nav-btn" data-view="explore" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span class="mob-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </span>
       <span>Catálogo</span>
     </button>
     <button type="button" class="mob-nav-btn" data-view="compare" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      <span class="mob-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      </span>
       <span>Comparar</span>
     </button>
     <button type="button" class="mob-nav-btn" data-view="goals" aria-selected="false">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      <span class="mob-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      </span>
       <span>Metas</span>
     </button>
   </nav>
@@ -869,8 +886,12 @@
     </div>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <!-- Actionable Material 3 Snackbar -->
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <span class="toast-msg" id="toast-msg"></span>
+    <button type="button" class="toast-action" id="toast-action" hidden></button>
+  </div>
 
-  <script type="module" src="./js/app.js?v=3.1"></script>
+  <script type="module" src="./js/app.js?v=4.0"></script>
 </body>
 </html>

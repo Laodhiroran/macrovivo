@@ -163,7 +163,12 @@ export function saveGoals(goals) {
 
 export function loadTheme() {
   try {
-    return localStorage.getItem(KEYS.THEME) || 'light';
+    const saved = localStorage.getItem(KEYS.THEME);
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+    return 'light';
   } catch {
     return 'light';
   }
