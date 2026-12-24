@@ -2571,6 +2571,7 @@ function init() {
 
 function initCapacitorNative() {
   if (!isNativeAndroid()) return;
+  document.documentElement.classList.add('is-native');
   syncNativeStatusBar();
 
   const capApp = window.Capacitor?.Plugins?.App;

@@ -179,7 +179,8 @@ body {
   color: var(--accent-soft-ink);
 }
 
-[hidden] {
+[hidden],
+.is-native .web-only {
   display: none !important;
 }
 
