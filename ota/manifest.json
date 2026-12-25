@@ -1,0 +1,10 @@
+{
+  "version": "4.1.0",
+  "minNativeVersionCode": 410,
+  "bundleUrl": "https://laodhiroran.github.io/macrovivo/ota/bundle.zip",
+  "apkUrl": "https://laodhiroran.github.io/macrovivo/download/MacroVivo-v4.1.apk",
+  "sha256": "5401eee07d11b99436d865dff3b9ad2d7452e1df072a82b38f1ebb197cf45964",
+  "size": 398630,
+  "releasedAt": "2026-12-25T17:20:13.306Z",
+  "notes": "Actualizaciones automáticas OTA verificadas por SHA-256 e integración de skills ECC e Impeccable."
+}

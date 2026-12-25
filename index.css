@@ -180,7 +180,8 @@ body {
 }
 
 [hidden],
-.is-native .web-only {
+.is-native .web-only,
+html:not(.is-native) .native-only {
   display: none !important;
 }
 

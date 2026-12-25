@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./fonts/fonts.css?v=4.0" />
-  <link rel="stylesheet" href="./index.css?v=4.0" />
+  <link rel="stylesheet" href="./fonts/fonts.css?v=4.1" />
+  <link rel="stylesheet" href="./index.css?v=4.1" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
@@ -684,6 +684,20 @@
                   </label>
                 </div>
               </div>
+
+              <div class="panel-card native-only" id="ota-update-card">
+                <div class="panel-header">
+                  <h3 class="panel-title">Actualizaciones automáticas</h3>
+                  <span class="panel-count tabular" id="ota-version-badge">v4.1.0</span>
+                </div>
+                <p id="ota-status-text" style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
+                  Las mejoras de diseño, alimentos y recetas se descargan automáticamente sin volver a instalar el APK.
+                </p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="button" class="btn-secondary" id="ota-check-btn">Buscar actualizaciones</button>
+                  <button type="button" class="btn-primary" id="ota-apply-btn" hidden>Aplicar ahora</button>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -781,7 +795,7 @@
         <footer class="site-footer">
           <span>
             MacroVivo · Diario nutricional autónomo
-            <span class="web-only"> · <a href="./download/MacroVivo-v4.0.apk" download="MacroVivo-v4.0.apk">Descargar app Android (.apk)</a></span>
+            <span class="web-only"> · <a href="./download/MacroVivo-v4.1.apk" download="MacroVivo-v4.1.apk">Descargar app Android (.apk)</a></span>
           </span>
           <span>
             Datos referenciales de <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> y
@@ -895,6 +909,6 @@
     <button type="button" class="toast-action" id="toast-action" hidden></button>
   </div>
 
-  <script type="module" src="./js/app.js?v=4.0"></script>
+  <script type="module" src="./js/app.js?v=4.1"></script>
 </body>
 </html>

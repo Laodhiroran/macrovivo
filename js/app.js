@@ -48,6 +48,11 @@ import {
   resolvePantryText,
   generateRecipesForPantry
 } from './recipes.js';
+import {
+  APP_VERSION,
+  evaluateOtaManifest,
+  fetchOtaManifest
+} from './ota.js';
 
 const MEAL_ORDER = ['desayuno', 'almuerzo', 'cena', 'snack'];
 const MAIN_ARC_LEN = 263.9;
@@ -2573,6 +2578,7 @@ function initCapacitorNative() {
   if (!isNativeAndroid()) return;
   document.documentElement.classList.add('is-native');
   syncNativeStatusBar();
+  initOtaUpdater();
 
   const capApp = window.Capacitor?.Plugins?.App;
   if (!capApp?.addListener) return;
@@ -2613,6 +2619,127 @@ function initCapacitorNative() {
       showToast('Pulsa Atrás otra vez para salir', { duration: 1900 });
     }
   });
+}
+
+function initOtaUpdater() {
+  const ota = window.Capacitor?.Plugins?.OtaUpdater;
+  if (!ota) return;
+
+  const badgeEl = $('ota-version-badge');
+  const statusEl = $('ota-status-text');
+  const checkBtn = $('ota-check-btn');
+  const applyBtn = $('ota-apply-btn');
+  let checking = false;
+
+  const refreshBadge = async () => {
+    try {
+      const info = await ota.getInfo();
+      const activeVer = info.activeOtaVersion || APP_VERSION;
+      if (badgeEl) {
+        badgeEl.textContent = info.isUsingOta ? `v${activeVer} · OTA` : `v${activeVer}`;
+      }
+      if (info.pendingVersion && applyBtn) {
+        applyBtn.hidden = false;
+        if (statusEl) {
+          statusEl.textContent = `La versión v${info.pendingVersion} ya está descargada y lista para aplicarse sin perder tus datos.`;
+        }
+      }
+      return info;
+    } catch {
+      if (badgeEl) badgeEl.textContent = `v${APP_VERSION}`;
+      return { nativeVersionCode: 410, activeOtaVersion: APP_VERSION, isUsingOta: false };
+    }
+  };
+
+  const applyPendingNow = async () => {
+    try {
+      await ota.applyPending();
+    } catch {
+      showToast('No se pudo aplicar la actualización todavía');
+    }
+  };
+
+  const runCheck = async ({ silent = true } = {}) => {
+    if (checking) return;
+    if (navigator.onLine === false) {
+      if (!silent) {
+        if (statusEl) statusEl.textContent = 'Sin conexión a internet. Tus datos y recetas locales siguen funcionando sin conexión.';
+        showToast('Sin conexión para buscar actualizaciones');
+      }
+      return;
+    }
+
+    checking = true;
+    if (checkBtn) {
+      checkBtn.disabled = true;
+      checkBtn.textContent = 'Buscando...';
+    }
+
+    try {
+      const info = await refreshBadge();
+      const manifest = await fetchOtaManifest();
+      const currentVersion = info.activeOtaVersion || APP_VERSION;
+      const decision = evaluateOtaManifest(manifest, {
+        currentVersion,
+        nativeVersionCode: info.nativeVersionCode
+      });
+
+      if (decision.status === 'up-to-date') {
+        if (statusEl) {
+          statusEl.textContent = `Tu app está al día (v${currentVersion}). Las futuras mejoras de diseño, alimentos y recetas se instalarán automáticamente.`;
+        }
+        if (!silent) showToast(`MacroVivo v${currentVersion} está al día`);
+        return;
+      }
+
+      if (decision.status === 'apk-required') {
+        if (statusEl) {
+          statusEl.textContent = `Hay una versión mayor v${decision.version} que añade funciones nativas nuevas. Descarga el nuevo APK desde GitHub Releases.`;
+        }
+        showToast(`Nueva versión mayor v${decision.version} disponible (requiere APK)`);
+        return;
+      }
+
+      if (decision.status === 'ota-available') {
+        if (statusEl) {
+          statusEl.textContent = `Descargando actualización v${decision.version} en segundo plano...`;
+        }
+        await ota.downloadAndApply({
+          url: decision.bundleUrl,
+          version: decision.version,
+          sha256: decision.sha256,
+          applyImmediately: false
+        });
+        if (applyBtn) applyBtn.hidden = false;
+        if (statusEl) {
+          statusEl.textContent = `Versión v${decision.version} descargada y verificada por SHA-256. Aplícala ahora o al volver a abrir la app.`;
+        }
+        triggerHaptic(16);
+        showToast(`Actualización v${decision.version} lista`, {
+          actionLabel: 'Aplicar ahora',
+          duration: 7000,
+          onAction: applyPendingNow
+        });
+      }
+    } catch {
+      if (!silent) {
+        if (statusEl) statusEl.textContent = 'No pudimos comprobar actualizaciones ahora. Intenta nuevamente más tarde.';
+        showToast('No se pudo comprobar actualizaciones');
+      }
+    } finally {
+      checking = false;
+      if (checkBtn) {
+        checkBtn.disabled = false;
+        checkBtn.textContent = 'Buscar actualizaciones';
+      }
+    }
+  };
+
+  checkBtn?.addEventListener('click', () => runCheck({ silent: false }));
+  applyBtn?.addEventListener('click', applyPendingNow);
+
+  refreshBadge();
+  setTimeout(() => runCheck({ silent: true }), 2500);
 }
 
 init();

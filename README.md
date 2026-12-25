@@ -1,6 +1,6 @@
-# MacroVivo: Diario de Macros y Recetas (Web + Android APK)
+# MacroVivo: Diario de Macros y Recetas (Web + Android APK con OTA)
 
-Aplicación autónoma disponible en la nube y como **Android APK instalable** para consultar calorías, proteínas, carbohidratos, grasas y fibra de cualquier comida, armar recetas con los insumos que tienes en casa y llevar tu diario desde celular, tablet o computadora.
+Aplicación autónoma disponible en la nube y como **Android APK autoactualizable** para consultar calorías, proteínas, carbohidratos, grasas y fibra de cualquier comida, armar recetas con los insumos que tienes en casa y llevar tu diario desde celular, tablet o computadora.
 
 ## Funciones principales
 
@@ -9,19 +9,24 @@ Aplicación autónoma disponible en la nube y como **Android APK instalable** pa
 - Recetas en Casa: 94 insumos agrupados con buscador rápido, 5 despensas predefinidas (básica, económica, vegetariana/vegana, sin gluten/sin lácteos y alta proteína), 8 filtros por necesidad alimentaria y 70 recetas calibrables con gramos exactos.
 - Entrada múltiple ("Varios a la vez") y comparador Comida X vs Comida Y cara a cara.
 - Diario visual con hidratación, tendencia semanal, calculadora Mifflin-St Jeor, alimentos personalizados, modo claro/oscuro automático, snackbar con opción Deshacer y respaldo JSON compartible.
-- Interfaz pulida bajo los criterios de **Impeccable** y **Anti-Slop** (`DESIGN.md`): paleta Botanical Mineral WCAG AA, tipografías `Newsreader` + `Figtree` autocontenidas para funcionamiento offline, riel de navegación en tablet (768 a 1024px) y barra inferior Material 3 con objetivos táctiles de 48dp en móvil.
 
-## Aplicación Android (APK)
+## Aplicación Android (APK) y Actualizaciones Automáticas OTA
 
 - **Paquete:** `com.macrovivo.app` (`minSdk 23` / Android 6.0+, `targetSdk 35` / Android 15).
-- **Integración nativa (Capacitor 7):** manejo nativo de `WindowInsets` (barra de estado `#113B28`, recortes de pantalla, barra de gestos y teclado), pila del botón *Atrás*, iconos adaptativos + capa monocroma Material You y funcionamiento offline completo.
-- **Compilación local:**
+- **Actualizaciones OTA sin reinstalar el APK:** el plugin nativo `OtaUpdaterPlugin` comprueba `ota/manifest.json` en GitHub Pages, descarga `ota/bundle.zip` (~350 KB) en segundo plano, valida su firma **SHA-256** (con protección contra Zip Slip y recuperación automática al bundle interno si algo falla) y aplica la nueva versión manteniendo intactos tus datos locales en `https://localhost`.
+- **Integración nativa (Capacitor 7):** manejo nativo de `WindowInsets` (barra de estado `#113B28`, recortes de pantalla, barra de gestos y teclado), pila del botón *Atrás*, iconos adaptativos + capa monocroma Material You y funcionamiento 100% offline.
+- **Comandos de desarrollo y publicación:**
   ```bash
-  npm install
-  npm run cap:sync
+  npm test                   # Pruebas unitarias (OTA, nutrición y recetas)
+  npm run build:ota          # Genera ota/bundle.zip y ota/manifest.json (SHA-256)
+  npm run cap:sync           # Sincroniza activos web con Android
   ./android/gradlew -p android assembleRelease
   ```
-- **Descarga directa:** el `.apk` firmado se publica en la sección **Releases** de este repositorio.
+
+## Skills de ingeniería y diseño integradas
+
+- **ECC (`affaan-m/ecc` v2.2.3):** instalada mediante el adaptador oficial `antigravity-project` en `.agents/` (reglas comunes, JavaScript/TypeScript y Java, flujo TDD y verificación en 6 fases).
+- **Impeccable (`pbakaus/impeccable`):** instalada en `.agent/skills/impeccable/` con dirección documentada en `DESIGN.md` y verificación en vivo mediante `npm run impeccable:detect`.
 
 ## Fuentes de datos
 
