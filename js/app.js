@@ -293,11 +293,18 @@ function applySidebarCollapsed(collapsed) {
   }
 }
 
+function syncOverlayScrollLock() {
+  const hasOpenDialog = Boolean(document.querySelector('[role="dialog"]:not([hidden])'));
+  document.body.classList.toggle('modal-open', hasOpenDialog);
+}
+
 function openMobileDrawer() {
+  closeSearchDropdown();
   const drawer = $('mobile-nav-drawer');
   const trigger = $('mobile-menu-open-btn');
   drawer.hidden = false;
   trigger.setAttribute('aria-expanded', 'true');
+  syncOverlayScrollLock();
   $('mobile-menu-close-btn').focus();
 }
 
@@ -307,11 +314,16 @@ function closeMobileDrawer(restoreFocus = true) {
   drawer.hidden = true;
   const trigger = $('mobile-menu-open-btn');
   trigger.setAttribute('aria-expanded', 'false');
+  syncOverlayScrollLock();
   if (restoreFocus) trigger.focus();
 }
 
 function openBatchModal() {
+  hideToast();
+  closeMobileDrawer(false);
+  closeSearchDropdown();
   $('batch-modal').hidden = false;
+  syncOverlayScrollLock();
   $('batch-textarea').focus();
 }
 
@@ -319,10 +331,17 @@ function closeBatchModal(restoreFocus = true) {
   const modal = $('batch-modal');
   if (modal.hidden) return;
   modal.hidden = true;
+  syncOverlayScrollLock();
   if (restoreFocus) $('open-batch-btn')?.focus();
 }
 
 function switchView(viewName) {
+  closeSearchDropdown();
+  const dropA = $('compare-drop-a');
+  const dropB = $('compare-drop-b');
+  if (dropA) dropA.hidden = true;
+  if (dropB) dropB.hidden = true;
+
   state.view = viewName;
   document.querySelectorAll('[data-view]').forEach(btn => {
     btn.setAttribute('aria-selected', btn.dataset.view === viewName ? 'true' : 'false');
@@ -331,6 +350,7 @@ function switchView(viewName) {
     panel.hidden = panel.id !== `view-${viewName}`;
   });
 
+  if (viewName === 'calc') workoutUi?.renderDiaryTrainingCard();
   if (viewName === 'recipes') renderRecipesView();
   if (viewName === 'explore') renderCatalog();
   if (viewName === 'compare') renderCompare();
@@ -1203,11 +1223,13 @@ function parseBatchLines(text) {
     .split(/\n+/)
     .map(l => l.trim())
     .filter(Boolean)
+    .slice(0, 30)
     .map(line => {
       const { parsed, results } = searchLocalFoods(line, state.customFoods, 'all', 1);
       const best = results[0] || null;
       if (!best) return { line, parsed, food: null };
       const serving = resolveServing(best, parsed);
+      serving.grams = Math.max(1, Math.min(5000, round1(serving.grams || 100)));
       const macros = computeMacros(best, serving.grams);
       return { line, parsed, food: best, serving, macros };
     });
@@ -2194,7 +2216,9 @@ function init() {
     hideToast,
     triggerHaptic,
     switchView,
-    onAthleteProfileUpdated: syncGoalsForm
+    onAthleteProfileUpdated: syncGoalsForm,
+    syncOverlayScrollLock,
+    closeMobileDrawer
   });
 
   applyTheme(state.theme);
@@ -2499,9 +2523,11 @@ function init() {
   $('batch-textarea').addEventListener('input', renderBatchPreview);
   $('batch-confirm-btn').addEventListener('click', confirmBatchAdd);
 
+  let catalogSearchTimer = null;
   $('catalog-search-input').addEventListener('input', e => {
     state.catalogQuery = e.target.value;
-    renderCatalog();
+    clearTimeout(catalogSearchTimer);
+    catalogSearchTimer = setTimeout(() => renderCatalog(), 60);
   });
   $('catalog-sort-select').addEventListener('change', e => {
     state.catalogSort = e.target.value;

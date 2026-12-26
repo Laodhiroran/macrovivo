@@ -1,4 +1,4 @@
-// MacroVivo v5.0: Controlador UI de Entrenamiento, Mapa Muscular Symmetry, Ejercicios, Discos y Medidas
+// MacroVivo v5.0.1: Controlador UI optimizado de Entrenamiento, Mapa Muscular Symmetry, Ejercicios, Discos y Medidas
 import {
   MUSCLE_GROUPS,
   EQUIPMENT_LIST,
@@ -14,6 +14,8 @@ import {
   PRESET_ROUTINES,
   kgToLb,
   lbToKg,
+  clampWeightKg,
+  clampReps,
   displayWeightNum,
   formatWeight,
   calculateBarbellPlates,
@@ -65,7 +67,18 @@ function fmtInt(n) {
 }
 
 export function createWorkoutController(ctx) {
-  const { $, state, escapeHtml, showToast, hideToast, triggerHaptic, switchView, onAthleteProfileUpdated } = ctx;
+  const {
+    $,
+    state,
+    escapeHtml,
+    showToast,
+    hideToast,
+    triggerHaptic,
+    switchView,
+    onAthleteProfileUpdated,
+    syncOverlayScrollLock,
+    closeMobileDrawer
+  } = ctx;
 
   const ui = {
     selectedMuscle: 'pecho',
@@ -84,7 +97,18 @@ export function createWorkoutController(ctx) {
       remainingSec: 0,
       endsAt: 0
     },
-    clockInterval: null
+    clockInterval: null,
+    finishingLock: false,
+    // Cache memoizado para evitar recalcular Symmetry en cada toque
+    symCache: {
+      workoutsRef: null,
+      workoutsLen: -1,
+      customExRef: null,
+      bw: 0,
+      sex: '',
+      today: '',
+      value: null
+    }
   };
 
   function allExercises() {
@@ -96,7 +120,30 @@ export function createWorkoutController(ctx) {
   }
 
   function getSymmetry() {
-    return computeSymmetryProfile(state.workouts, allExercises(), state.athleteProfile, getTodayKey());
+    const today = getTodayKey();
+    const bw = Number(state.athleteProfile?.bodyweightKg) || 72;
+    const sex = state.athleteProfile?.sex || 'male';
+    const c = ui.symCache;
+    if (
+      c.value &&
+      c.workoutsRef === state.workouts &&
+      c.workoutsLen === state.workouts.length &&
+      c.customExRef === state.customExercises &&
+      c.bw === bw &&
+      c.sex === sex &&
+      c.today === today
+    ) {
+      return c.value;
+    }
+    const computed = computeSymmetryProfile(state.workouts, allExercises(), state.athleteProfile, today);
+    c.workoutsRef = state.workouts;
+    c.workoutsLen = state.workouts.length;
+    c.customExRef = state.customExercises;
+    c.bw = bw;
+    c.sex = sex;
+    c.today = today;
+    c.value = computed;
+    return computed;
   }
 
   function syncNavDots() {
@@ -123,7 +170,7 @@ export function createWorkoutController(ctx) {
         return;
       }
 
-      if (state.activeWorkout) {
+      if (state.activeWorkout && state.view === 'workout') {
         const elapsedEl = $('active-workout-elapsed');
         if (elapsedEl) {
           const sec = Math.max(0, Math.floor((Date.now() - state.activeWorkout.startedAt) / 1000));
@@ -134,12 +181,12 @@ export function createWorkoutController(ctx) {
       if (ui.restTimer.active) {
         const rem = Math.max(0, Math.ceil((ui.restTimer.endsAt - Date.now()) / 1000));
         ui.restTimer.remainingSec = rem;
-        updateRestBarDom();
+        if (state.view === 'workout') updateRestBarDom();
         if (rem <= 0) {
           ui.restTimer.active = false;
           triggerHaptic([80, 50, 80]);
           showToast('Descanso terminado. Listo para la siguiente serie.');
-          updateRestBarDom();
+          if (state.view === 'workout') updateRestBarDom();
         }
       }
     }, 500);
@@ -195,6 +242,36 @@ export function createWorkoutController(ctx) {
     }
   }
 
+  function computeActiveStats(wk) {
+    let doneSets = 0;
+    let totalSets = 0;
+    let liveVolKg = 0;
+    for (const ex of wk?.exercises || []) {
+      for (const s of ex.sets || []) {
+        totalSets += 1;
+        if (s.done) {
+          doneSets += 1;
+          liveVolKg += (Number(s.weightKg) || 0) * (Number(s.reps) || 0);
+        }
+      }
+    }
+    return { doneSets, totalSets, liveVolKg };
+  }
+
+  /**
+   * Actualización quirúrgica de contadores superiores sin reconstruir el DOM de la sesión activa.
+   */
+  function updateActiveWorkoutStatsDom() {
+    const wk = state.activeWorkout;
+    if (!wk) return;
+    const u = unit();
+    const { doneSets, totalSets, liveVolKg } = computeActiveStats(wk);
+    const setsEl = $('active-wk-sets-stat');
+    const volEl = $('active-wk-vol-stat');
+    if (setsEl) setsEl.textContent = `${doneSets}/${totalSets}`;
+    if (volEl) volEl.textContent = `${fmtInt(u === 'lb' ? kgToLb(liveVolKg) : liveVolKg)} ${u}`;
+  }
+
   // ==================== DIARIO: INTEGRACION DE ENTRENAMIENTO ====================
 
   function renderDiaryTrainingCard() {
@@ -211,10 +288,7 @@ export function createWorkoutController(ctx) {
     const u = unit();
 
     if (state.activeWorkout) {
-      const doneSets = state.activeWorkout.exercises.reduce(
-        (s, ex) => s + ex.sets.filter(x => x.done).length,
-        0
-      );
+      const { doneSets } = computeActiveStats(state.activeWorkout);
       body.innerHTML = `
         <div class="training-sync-live">
           <span class="live-status-pill">Sesión en curso</span>
@@ -270,14 +344,14 @@ export function createWorkoutController(ctx) {
   function createSetsForExercise(exerciseId, count = 3, defaultReps = 10) {
     const last = getLastExercisePerformance(exerciseId, state.workouts);
     const sets = [];
-    const total = Math.max(1, Number(count) || 3);
+    const total = Math.max(1, Math.min(12, Number(count) || 3));
     for (let i = 0; i < total; i++) {
       const prev = last?.sets?.[i] || last?.sets?.[last.sets.length - 1] || null;
       sets.push({
         id: `s-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${i}`,
         type: 'normal',
-        weightKg: prev ? prev.weightKg : 0,
-        reps: prev ? prev.reps : defaultReps,
+        weightKg: prev ? clampWeightKg(prev.weightKg) : 0,
+        reps: prev ? clampReps(prev.reps) : clampReps(defaultReps),
         rpe: '',
         done: false
       });
@@ -286,6 +360,7 @@ export function createWorkoutController(ctx) {
   }
 
   function startWorkoutFromRoutine(routine) {
+    if (state.activeWorkout) return;
     const items = (routine?.exercises || []).map(item => ({
       exerciseId: item.exerciseId,
       restSec: item.restSec || findExerciseById(item.exerciseId, state.customExercises)?.restSec || 90,
@@ -294,7 +369,7 @@ export function createWorkoutController(ctx) {
 
     state.activeWorkout = {
       id: `wk-${Date.now()}`,
-      name: routine ? routine.name : `Sesión libre (${formatFriendlyDate(getTodayKey())})`,
+      name: (routine ? routine.name : `Sesión libre (${formatFriendlyDate(getTodayKey())})`).slice(0, 80),
       dateKey: getTodayKey(),
       startedAt: Date.now(),
       exercises: items
@@ -302,8 +377,8 @@ export function createWorkoutController(ctx) {
     saveActiveWorkout(state.activeWorkout);
     syncNavDots();
     ensureClockLoop();
-    renderWorkoutView();
-    renderDiaryTrainingCard();
+    if (state.view === 'workout') renderWorkoutView();
+    if (state.view === 'calc') renderDiaryTrainingCard();
     showToast(`Entrenamiento iniciado: ${state.activeWorkout.name}`);
   }
 
@@ -319,56 +394,66 @@ export function createWorkoutController(ctx) {
       sets: createSetsForExercise(ex.id, 3, ex.repRange?.[0] || 10)
     });
     saveActiveWorkout(state.activeWorkout);
-    renderWorkoutView();
-    renderDiaryTrainingCard();
+    if (state.view === 'workout') renderWorkoutView();
+    if (state.view === 'calc') renderDiaryTrainingCard();
     showToast(`Añadido: ${ex.name}`);
   }
 
   function finishActiveWorkout() {
+    if (ui.finishingLock || !state.activeWorkout) return;
     const wk = state.activeWorkout;
-    if (!wk) return;
 
-    const doneSetsCount = wk.exercises.reduce((sum, ex) => sum + ex.sets.filter(s => s.done && (Number(s.reps) || 0) > 0).length, 0);
+    const doneSetsCount = wk.exercises.reduce(
+      (sum, ex) => sum + ex.sets.filter(s => s.done && clampReps(s.reps) > 0).length,
+      0
+    );
     if (doneSetsCount === 0) {
       showToast('Marca al menos 1 serie completada antes de finalizar el entrenamiento');
       return;
     }
 
-    const durationMin = Math.max(1, Math.round((Date.now() - wk.startedAt) / 60000));
-    const cleanedExercises = wk.exercises
-      .map(ex => ({
-        exerciseId: ex.exerciseId,
-        restSec: ex.restSec,
-        sets: ex.sets.filter(s => s.done && (Number(s.reps) || 0) > 0)
-      }))
-      .filter(ex => ex.sets.length > 0);
+    ui.finishingLock = true;
+    try {
+      const durationMin = Math.max(1, Math.min(480, Math.round((Date.now() - wk.startedAt) / 60000)));
+      const cleanedExercises = wk.exercises
+        .map(ex => ({
+          exerciseId: ex.exerciseId,
+          restSec: ex.restSec,
+          sets: ex.sets
+            .filter(s => s.done && clampReps(s.reps) > 0)
+            .map(s => ({ ...s, weightKg: clampWeightKg(s.weightKg), reps: clampReps(s.reps) }))
+        }))
+        .filter(ex => ex.sets.length > 0);
 
-    const finished = {
-      id: wk.id,
-      name: (wk.name || 'Entrenamiento').trim(),
-      dateKey: wk.dateKey || getTodayKey(),
-      startedAt: wk.startedAt,
-      finishedAt: Date.now(),
-      durationMin,
-      exercises: cleanedExercises
-    };
+      const finished = {
+        id: wk.id,
+        name: (wk.name || 'Entrenamiento').trim().slice(0, 80) || 'Entrenamiento',
+        dateKey: wk.dateKey || getTodayKey(),
+        startedAt: wk.startedAt,
+        finishedAt: Date.now(),
+        durationMin,
+        exercises: cleanedExercises
+      };
 
-    const { records, rankUps } = detectWorkoutPRs(finished, state.workouts, allExercises(), state.athleteProfile);
-    finished.prCount = records.length;
+      const { records, rankUps } = detectWorkoutPRs(finished, state.workouts, allExercises(), state.athleteProfile);
+      finished.prCount = records.length;
 
-    state.workouts = [finished, ...state.workouts];
-    saveWorkouts(state.workouts);
+      state.workouts = [finished, ...state.workouts];
+      saveWorkouts(state.workouts);
 
-    state.activeWorkout = null;
-    saveActiveWorkout(null);
-    stopRestTimer();
-    syncNavDots();
-    triggerHaptic([30, 40, 60]);
+      state.activeWorkout = null;
+      saveActiveWorkout(null);
+      stopRestTimer();
+      syncNavDots();
+      triggerHaptic([30, 40, 60]);
 
-    renderWorkoutView();
-    renderSymmetryView();
-    renderDiaryTrainingCard();
-    openWorkoutSummaryModal(finished, records, rankUps);
+      renderWorkoutView();
+      if (state.view === 'symmetry') renderSymmetryView();
+      if (state.view === 'calc') renderDiaryTrainingCard();
+      openWorkoutSummaryModal(finished, records, rankUps);
+    } finally {
+      ui.finishingLock = false;
+    }
   }
 
   function cancelActiveWorkout() {
@@ -379,7 +464,7 @@ export function createWorkoutController(ctx) {
     stopRestTimer();
     syncNavDots();
     renderWorkoutView();
-    renderDiaryTrainingCard();
+    if (state.view === 'calc') renderDiaryTrainingCard();
     showToast('Sesión descartada', {
       actionLabel: 'Deshacer',
       onAction: () => {
@@ -387,8 +472,8 @@ export function createWorkoutController(ctx) {
         saveActiveWorkout(state.activeWorkout);
         syncNavDots();
         ensureClockLoop();
-        renderWorkoutView();
-        renderDiaryTrainingCard();
+        if (state.view === 'workout') renderWorkoutView();
+        if (state.view === 'calc') renderDiaryTrainingCard();
         showToast('Sesión restaurada');
       }
     });
@@ -402,14 +487,14 @@ export function createWorkoutController(ctx) {
     }
     const newRoutine = {
       id: `rt-${Date.now()}`,
-      name: wk.name || 'Mi rutina personalizada',
+      name: (wk.name || 'Mi rutina personalizada').trim().slice(0, 80),
       tag: `Personalizada · ${wk.exercises.length} ejercicios`,
       focus: 'Guardada desde sesión activa',
       custom: true,
       exercises: wk.exercises.map(ex => ({
         exerciseId: ex.exerciseId,
         sets: Math.max(1, ex.sets.length),
-        reps: ex.sets[0]?.reps || 10,
+        reps: clampReps(ex.sets[0]?.reps) || 10,
         restSec: ex.restSec || 90
       }))
     };
@@ -537,7 +622,7 @@ export function createWorkoutController(ctx) {
           return `
             <article class="history-card">
               <div class="history-card-top">
-                <div>
+                <div style="min-width:0;">
                   <div class="history-date-row">
                     <span class="history-date">${formatFriendlyDate(w.dateKey)}</span>
                     <span class="history-meta-dot">·</span>
@@ -569,19 +654,7 @@ export function createWorkoutController(ctx) {
     if (!wk) return;
     const u = unit();
     const elapsedSec = Math.max(0, Math.floor((Date.now() - wk.startedAt) / 1000));
-
-    let doneSets = 0;
-    let totalSets = 0;
-    let liveVolKg = 0;
-    for (const ex of wk.exercises) {
-      for (const s of ex.sets) {
-        totalSets += 1;
-        if (s.done) {
-          doneSets += 1;
-          liveVolKg += (Number(s.weightKg) || 0) * (Number(s.reps) || 0);
-        }
-      }
-    }
+    const { doneSets, totalSets, liveVolKg } = computeActiveStats(wk);
     const volDisp = u === 'lb' ? kgToLb(liveVolKg) : liveVolKg;
 
     const stage = $('active-workout-stage');
@@ -589,11 +662,11 @@ export function createWorkoutController(ctx) {
       <div class="active-wk-topbar">
         <div class="active-wk-title-wrap">
           <label for="active-wk-name-input" class="sr-only">Nombre del entrenamiento activo</label>
-          <input type="text" id="active-wk-name-input" class="active-wk-name-input" value="${escapeHtml(wk.name)}" aria-label="Nombre del entrenamiento" />
+          <input type="text" id="active-wk-name-input" class="active-wk-name-input" maxlength="80" value="${escapeHtml(wk.name)}" aria-label="Nombre del entrenamiento" />
           <div class="active-wk-live-stats tabular">
             <span class="live-clock-chip" id="active-workout-elapsed">${fmtClock(elapsedSec)}</span>
-            <span><strong>${doneSets}/${totalSets}</strong> series</span>
-            <span><strong>${fmtInt(volDisp)} ${u}</strong> volumen</span>
+            <span><strong id="active-wk-sets-stat">${doneSets}/${totalSets}</strong> series</span>
+            <span><strong id="active-wk-vol-stat">${fmtInt(volDisp)} ${u}</strong> volumen</span>
           </div>
         </div>
         <div class="active-wk-head-actions">
@@ -677,15 +750,15 @@ export function createWorkoutController(ctx) {
                     : '-';
                   const wDisp = s.weightKg ? displayWeightNum(s.weightKg, u) : (s.weightKg === 0 && ex.bodyweight ? '0' : '');
                   return `
-                    <div class="set-row${s.done ? ' is-done' : ''}" role="row" data-set-idx="${sIdx}">
+                    <div class="set-row${s.done ? ' is-done' : ''}" role="row" data-set-row="${exIdx}:${sIdx}">
                       <button type="button" class="set-type-btn type-${typeMeta.id}" data-cycle-set-type="${exIdx}:${sIdx}" title="${typeMeta.title}" aria-label="Tipo de serie ${sIdx + 1}: ${typeMeta.title}">
                         ${typeMeta.id === 'normal' ? (sIdx + 1) : typeMeta.short}
                       </button>
                       <button type="button" class="set-prev-btn tabular" data-copy-prev="${exIdx}:${sIdx}" data-prev-w="${prevSet ? prevSet.weightKg : ''}" data-prev-r="${prevSet ? prevSet.reps : ''}" ${prevSet ? '' : 'disabled'} title="Copiar peso y repeticiones anteriores">
                         ${escapeHtml(prevLabel)}
                       </button>
-                      <input type="number" inputmode="decimal" step="any" min="0" class="set-num-input tabular" data-set-field="weight" data-set-loc="${exIdx}:${sIdx}" value="${wDisp}" placeholder="0" aria-label="Peso serie ${sIdx + 1} en ${u}" />
-                      <input type="number" inputmode="numeric" step="1" min="0" class="set-num-input tabular" data-set-field="reps" data-set-loc="${exIdx}:${sIdx}" value="${s.reps || ''}" placeholder="${ex.repRange?.[0] || 10}" aria-label="Repeticiones serie ${sIdx + 1}" />
+                      <input type="number" inputmode="decimal" step="any" min="0" max="2200" class="set-num-input tabular" data-set-field="weight" data-set-loc="${exIdx}:${sIdx}" value="${wDisp}" placeholder="0" aria-label="Peso serie ${sIdx + 1} en ${u}" />
+                      <input type="number" inputmode="numeric" step="1" min="0" max="500" class="set-num-input tabular" data-set-field="reps" data-set-loc="${exIdx}:${sIdx}" value="${s.reps || ''}" placeholder="${ex.repRange?.[0] || 10}" aria-label="Repeticiones serie ${sIdx + 1}" />
                       <select class="set-rpe-select tabular" data-set-field="rpe" data-set-loc="${exIdx}:${sIdx}" aria-label="RPE serie ${sIdx + 1}">
                         <option value="">-</option>
                         ${[6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map(val => `<option value="${val}"${String(s.rpe) === String(val) ? ' selected' : ''}>${val}</option>`).join('')}
@@ -721,9 +794,125 @@ export function createWorkoutController(ctx) {
 
   // ==================== RENDER VISTA SIMETRIA (#view-symmetry) ====================
 
+  function renderMuscleInspectorOnly(sym) {
+    const u = unit();
+    const sel = sym.muscles[ui.selectedMuscle] || sym.muscles.pecho;
+    const inspBody = $('muscle-inspector-body');
+    if (!inspBody || !sel) return;
+
+    const volPct = Math.min(100, Math.round((sel.weeklySets / Math.max(1, sel.mav)) * 100));
+    const statusLabel = {
+      sin_volumen: 'Sin estímulo esta semana',
+      bajo: 'Volumen bajo (sube series)',
+      optimo: 'Rango óptimo de hipertrofia',
+      alto: 'Alto volumen semanal'
+    }[sel.volumeStatus] || '';
+
+    inspBody.innerHTML = `
+      <div class="muscle-insp-head">
+        <div>
+          <h4 class="muscle-insp-name">${escapeHtml(sel.name)}</h4>
+          <span class="muscle-insp-sub">Rango óptimo semanal: ${sel.mev} a ${sel.mav} series efectivas</span>
+        </div>
+        <span class="rank-pill rank-tier-${sel.rank.tierId}">${escapeHtml(sel.rank.label)}</span>
+      </div>
+
+      <div class="muscle-insp-bars">
+        <div class="insp-metric-block">
+          <div class="insp-metric-row tabular">
+            <span>Progreso hacia ${escapeHtml(sel.rank.nextLabel)}</span>
+            <strong>${sel.rank.score}/100</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${sel.rank.score > 0 ? Math.max(8, sel.rank.progressPct) : 0}%; background:var(--accent);"></div></div>
+        </div>
+
+        <div class="insp-metric-block">
+          <div class="insp-metric-row tabular">
+            <span>Volumen últimos 7 días (${escapeHtml(statusLabel)})</span>
+            <strong>${sel.weeklySets} / ${sel.mav} series</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${volPct}%; background:var(--water);"></div></div>
+        </div>
+      </div>
+
+      <div class="muscle-insp-top-lift">
+        ${sel.topLift ? `
+          <span>Mejor ejercicio registrado: <strong>${escapeHtml(sel.topLift.exerciseName)}</strong></span>
+          <span class="tabular">1RM estimado: <strong>${formatWeight(sel.topLift.best1RM, u)}</strong></span>
+        ` : `
+          <span>Aún no registras levantamientos directos para ${escapeHtml(sel.shortName)}.</span>
+        `}
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+        <button type="button" class="btn-secondary btn-compact" data-filter-lib-muscle="${sel.id}">Ver ejercicios de ${escapeHtml(sel.shortName)}</button>
+      </div>
+    `;
+  }
+
+  /**
+   * Selección quirúrgica de músculo (<2ms, cero reconstrucción del SVG ni de la biblioteca, cero salto de scroll).
+   */
+  function selectMuscleInPlace(muscleId) {
+    if (!MUSCLE_MAP[muscleId]) return;
+    ui.selectedMuscle = muscleId;
+
+    const mapCanvas = $('body-map-canvas');
+    if (mapCanvas) {
+      mapCanvas.querySelectorAll('[data-muscle]').forEach(el => {
+        const match = el.dataset.muscle === muscleId;
+        el.classList.toggle('is-selected', match);
+        el.setAttribute('aria-pressed', match ? 'true' : 'false');
+      });
+    }
+
+    const tilesGrid = $('muscle-tiles-grid');
+    if (tilesGrid) {
+      tilesGrid.querySelectorAll('[data-select-muscle]').forEach(btn => {
+        const match = btn.dataset.selectMuscle === muscleId;
+        btn.classList.toggle('active', match);
+        btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+      });
+    }
+
+    renderMuscleInspectorOnly(getSymmetry());
+  }
+
+  function renderBodyMapOnly(sym) {
+    document.querySelectorAll('[data-map-mode]').forEach(btn => {
+      const active = btn.dataset.mapMode === ui.mapMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    const mapCanvas = $('body-map-canvas');
+    if (mapCanvas) {
+      mapCanvas.innerHTML = renderBodyMapSvg({
+        mode: ui.mapMode,
+        muscles: sym.muscles,
+        selectedMuscle: ui.selectedMuscle
+      });
+    }
+
+    const legend = $('body-map-legend');
+    if (legend) {
+      if (ui.mapMode === 'rank') {
+        legend.innerHTML = SYMMETRY_TIERS.map(t =>
+          `<span class="legend-dot-item"><span class="legend-swatch swatch-${t.id}"></span>${t.name}</span>`
+        ).join('');
+      } else {
+        legend.innerHTML = `
+          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-0"></span>Sin series (0)</span>
+          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-1"></span>Bajo (&lt;MEV)</span>
+          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-2"></span>Óptimo hipertrofia</span>
+          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-3"></span>Alto volumen</span>
+        `;
+      }
+    }
+  }
+
   function renderSymmetryView() {
     const sym = getSymmetry();
-    const u = unit();
     const profile = state.athleteProfile;
 
     // 1. Hero de Simetría
@@ -767,91 +956,11 @@ export function createWorkoutController(ctx) {
       `;
     }
 
-    // 2. Mapa anatómico SVG
-    document.querySelectorAll('[data-map-mode]').forEach(btn => {
-      const active = btn.dataset.mapMode === ui.mapMode;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-
-    const mapCanvas = $('body-map-canvas');
-    if (mapCanvas) {
-      mapCanvas.innerHTML = renderBodyMapSvg({
-        mode: ui.mapMode,
-        muscles: sym.muscles,
-        selectedMuscle: ui.selectedMuscle
-      });
-    }
-
-    const legend = $('body-map-legend');
-    if (legend) {
-      if (ui.mapMode === 'rank') {
-        legend.innerHTML = SYMMETRY_TIERS.map(t =>
-          `<span class="legend-dot-item"><span class="legend-swatch swatch-${t.id}"></span>${t.name}</span>`
-        ).join('');
-      } else {
-        legend.innerHTML = `
-          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-0"></span>Sin series (0)</span>
-          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-1"></span>Bajo (&lt;MEV)</span>
-          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-2"></span>Óptimo hipertrofia</span>
-          <span class="legend-dot-item"><span class="legend-swatch swatch-vol-3"></span>Alto volumen</span>
-        `;
-      }
-    }
+    // 2. Mapa anatómico SVG y leyenda
+    renderBodyMapOnly(sym);
 
     // 3. Inspector del músculo seleccionado
-    const sel = sym.muscles[ui.selectedMuscle] || sym.muscles.pecho;
-    const inspBody = $('muscle-inspector-body');
-    if (inspBody && sel) {
-      const volPct = Math.min(100, Math.round((sel.weeklySets / Math.max(1, sel.mav)) * 100));
-      const statusLabel = {
-        sin_volumen: 'Sin estímulo esta semana',
-        bajo: 'Volumen bajo (sube series)',
-        optimo: 'Rango óptimo de hipertrofia',
-        alto: 'Alto volumen semanal'
-      }[sel.volumeStatus] || '';
-
-      inspBody.innerHTML = `
-        <div class="muscle-insp-head">
-          <div>
-            <h4 class="muscle-insp-name">${escapeHtml(sel.name)}</h4>
-            <span class="muscle-insp-sub">Rango óptimo semanal: ${sel.mev} a ${sel.mav} series efectivas</span>
-          </div>
-          <span class="rank-pill rank-tier-${sel.rank.tierId}">${escapeHtml(sel.rank.label)}</span>
-        </div>
-
-        <div class="muscle-insp-bars">
-          <div class="insp-metric-block">
-            <div class="insp-metric-row tabular">
-              <span>Progreso hacia ${escapeHtml(sel.rank.nextLabel)}</span>
-              <strong>${sel.rank.score}/100</strong>
-            </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${sel.rank.progressPct}%; background:var(--accent);"></div></div>
-          </div>
-
-          <div class="insp-metric-block">
-            <div class="insp-metric-row tabular">
-              <span>Volumen últimos 7 días (${escapeHtml(statusLabel)})</span>
-              <strong>${sel.weeklySets} / ${sel.mav} series</strong>
-            </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${volPct}%; background:var(--water);"></div></div>
-          </div>
-        </div>
-
-        <div class="muscle-insp-top-lift">
-          ${sel.topLift ? `
-            <span>Mejor ejercicio registrado: <strong>${escapeHtml(sel.topLift.exerciseName)}</strong></span>
-            <span class="tabular">1RM estimado: <strong>${formatWeight(sel.topLift.best1RM, u)}</strong></span>
-          ` : `
-            <span>Aún no registras levantamientos directos para ${escapeHtml(sel.shortName)}.</span>
-          `}
-        </div>
-
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
-          <button type="button" class="btn-secondary btn-compact" data-filter-lib-muscle="${sel.id}">Ver ejercicios de ${escapeHtml(sel.shortName)}</button>
-        </div>
-      `;
-    }
+    renderMuscleInspectorOnly(sym);
 
     // 4. Desbalances y alertas
     const imbCount = $('imbalances-count-badge');
@@ -1016,7 +1125,6 @@ export function createWorkoutController(ctx) {
         : `Actual: ${latest.weightKg} kg`;
     }
 
-    // SVG Weight Trend Chart
     if (chartEl) {
       const series = [...items].slice(0, 12).reverse();
       const weights = series.map(x => Number(x.weightKg) || 0);
@@ -1065,7 +1173,7 @@ export function createWorkoutController(ctx) {
 
         return `
           <div class="meas-row">
-            <div>
+            <div style="min-width:0;">
               <strong class="tabular">${m.weightKg} kg</strong>
               <span class="meas-date">${formatFriendlyDate(m.dateKey)}</span>
               ${extras ? `<div class="meas-extras tabular">${escapeHtml(extras)}</div>` : ''}
@@ -1079,8 +1187,13 @@ export function createWorkoutController(ctx) {
 
   // ==================== MODALES (DISCOS, PICKER, TECNICA, RUTINA, RESUMEN) ====================
 
-  function openPlateModal(presetWeight = null) {
+  function prepareForModalOpen() {
     hideToast?.();
+    closeMobileDrawer?.(false);
+  }
+
+  function openPlateModal(presetWeight = null) {
+    prepareForModalOpen();
     const modal = $('plate-modal');
     if (!modal) return;
     const u = unit();
@@ -1102,6 +1215,7 @@ export function createWorkoutController(ctx) {
       targetInput.value = u === 'lb' ? '225' : '100';
     }
     modal.hidden = false;
+    syncOverlayScrollLock?.();
     renderPlateCalculatorOutput();
     targetInput.focus();
   }
@@ -1109,6 +1223,7 @@ export function createWorkoutController(ctx) {
   function closePlateModal() {
     const modal = $('plate-modal');
     if (modal) modal.hidden = true;
+    syncOverlayScrollLock?.();
   }
 
   function renderPlateCalculatorOutput() {
@@ -1119,10 +1234,13 @@ export function createWorkoutController(ctx) {
     const barWeight = Number($('plate-bar-select')?.value) || 0;
     const res = calculateBarbellPlates(target, { unit: u, barWeight });
 
-    const visualDiscs = [];
+    const allDiscs = [];
     for (const p of res.platesPerSide) {
-      for (let i = 0; i < p.count; i++) visualDiscs.push(p.weight);
+      for (let i = 0; i < p.count; i++) allDiscs.push(p.weight);
     }
+    const MAX_VISUAL_DISCS = 12;
+    const visualDiscs = allDiscs.slice(0, MAX_VISUAL_DISCS);
+    const hiddenDiscs = Math.max(0, allDiscs.length - MAX_VISUAL_DISCS);
 
     out.innerHTML = `
       <div class="plate-summary-strip tabular">
@@ -1141,6 +1259,7 @@ export function createWorkoutController(ctx) {
                 const h = Math.max(36, Math.min(82, Math.round(36 + (w / (u === 'lb' ? 45 : 25)) * 44)));
                 return `<span class="barbell-plate" style="height:${h}px;" title="${w} ${u}"><span>${w}</span></span>`;
               }).join('')}
+          ${hiddenDiscs > 0 ? `<span class="barbell-more-badge">+${hiddenDiscs}</span>` : ''}
         </div>
         <div class="barbell-sleeve-end"></div>
       </div>
@@ -1155,7 +1274,7 @@ export function createWorkoutController(ctx) {
   }
 
   function openExercisePickerModal(mode = 'workout') {
-    hideToast?.();
+    prepareForModalOpen();
     populateExerciseFilterSelects();
     ui.pickerMode = mode;
     ui.pickerQuery = '';
@@ -1168,6 +1287,7 @@ export function createWorkoutController(ctx) {
       ? 'Añadir ejercicio a la rutina'
       : 'Añadir ejercicio al entrenamiento';
     $('exercise-picker-modal').hidden = false;
+    syncOverlayScrollLock?.();
     renderExercisePickerList();
     searchEl?.focus();
   }
@@ -1175,6 +1295,7 @@ export function createWorkoutController(ctx) {
   function closeExercisePickerModal() {
     const modal = $('exercise-picker-modal');
     if (modal) modal.hidden = true;
+    syncOverlayScrollLock?.();
   }
 
   function renderExercisePickerList() {
@@ -1191,7 +1312,7 @@ export function createWorkoutController(ctx) {
 
     list.innerHTML = matches.map(ex => `
       <button type="button" class="picker-item-row" data-pick-exercise="${escapeHtml(ex.id)}">
-        <div>
+        <div style="min-width:0;">
           <div class="picker-item-name">${escapeHtml(ex.name)}</div>
           <div class="picker-item-meta">${escapeHtml(MUSCLE_MAP[ex.primary]?.shortName || ex.primary)} · ${escapeHtml(EQUIP_MAP[ex.equipment] || ex.equipment)}</div>
         </div>
@@ -1201,7 +1322,7 @@ export function createWorkoutController(ctx) {
   }
 
   function openExerciseDetailModal(exerciseId) {
-    hideToast?.();
+    prepareForModalOpen();
     const ex = findExerciseById(exerciseId, state.customExercises);
     if (!ex) return;
     const sym = getSymmetry();
@@ -1245,26 +1366,30 @@ export function createWorkoutController(ctx) {
       </div>
     `;
     $('exercise-detail-modal').hidden = false;
+    syncOverlayScrollLock?.();
   }
 
   function closeExerciseDetailModal() {
     const modal = $('exercise-detail-modal');
     if (modal) modal.hidden = true;
+    syncOverlayScrollLock?.();
   }
 
   function openRoutineBuilderModal() {
-    hideToast?.();
+    prepareForModalOpen();
     ui.routineDraftExercises = [];
     $('rb-name').value = '';
     $('rb-focus').value = '';
     renderRoutineDraftExercises();
     $('routine-builder-modal').hidden = false;
+    syncOverlayScrollLock?.();
     $('rb-name').focus();
   }
 
   function closeRoutineBuilderModal() {
     const modal = $('routine-builder-modal');
     if (modal) modal.hidden = true;
+    syncOverlayScrollLock?.();
   }
 
   function renderRoutineDraftExercises() {
@@ -1293,7 +1418,7 @@ export function createWorkoutController(ctx) {
   }
 
   function openWorkoutSummaryModal(finished, records, rankUps) {
-    hideToast?.();
+    prepareForModalOpen();
     const u = unit();
     const doneSets = finished.exercises.reduce((s, ex) => s + ex.sets.length, 0);
     const volKg = finished.exercises.reduce(
@@ -1345,11 +1470,13 @@ export function createWorkoutController(ctx) {
       `}
     `;
     $('workout-summary-modal').hidden = false;
+    syncOverlayScrollLock?.();
   }
 
   function closeWorkoutSummaryModal() {
     const modal = $('workout-summary-modal');
     if (modal) modal.hidden = true;
+    syncOverlayScrollLock?.();
   }
 
   function closeOpenModalIfAny() {
@@ -1364,22 +1491,22 @@ export function createWorkoutController(ctx) {
   // ==================== EVENT BINDINGS ====================
 
   function bindEvents() {
-    // Diario training card quick jump
     $('diary-training-card')?.addEventListener('click', e => {
       const btn = e.target.closest('[data-jump-view]');
       if (btn) switchView(btn.dataset.jumpView);
     });
 
-    // Global kg / lb unit toggle
+    // Global kg / lb unit toggle (solo re-renderiza la vista activa para 60fps instantáneo)
     document.querySelectorAll('[data-weight-unit]').forEach(btn => {
       btn.addEventListener('click', () => {
         const nextUnit = btn.dataset.weightUnit === 'lb' ? 'lb' : 'kg';
         if (state.athleteProfile.unit === nextUnit) return;
         state.athleteProfile = { ...state.athleteProfile, unit: nextUnit };
         saveAthleteProfile(state.athleteProfile);
-        renderWorkoutView();
-        renderSymmetryView();
-        renderDiaryTrainingCard();
+        syncUnitButtons();
+        if (state.view === 'workout') renderWorkoutView();
+        else if (state.view === 'symmetry') renderSymmetryView();
+        else if (state.view === 'calc') renderDiaryTrainingCard();
         showToast(`Unidad de entrenamiento cambiada a ${nextUnit}`);
       });
     });
@@ -1418,7 +1545,7 @@ export function createWorkoutController(ctx) {
           onAction: () => {
             state.customRoutines = prev;
             saveCustomRoutines(state.customRoutines);
-            renderWorkoutView();
+            if (state.view === 'workout') renderWorkoutView();
           }
         });
         return;
@@ -1446,22 +1573,20 @@ export function createWorkoutController(ctx) {
         state.workouts = state.workouts.filter(w => w.id !== id);
         saveWorkouts(state.workouts);
         renderWorkoutView();
-        renderSymmetryView();
-        renderDiaryTrainingCard();
         showToast('Sesión eliminada del historial', {
           actionLabel: 'Deshacer',
           onAction: () => {
             state.workouts = prev;
             saveWorkouts(state.workouts);
-            renderWorkoutView();
-            renderSymmetryView();
-            renderDiaryTrainingCard();
+            if (state.view === 'workout') renderWorkoutView();
+            if (state.view === 'symmetry') renderSymmetryView();
+            if (state.view === 'calc') renderDiaryTrainingCard();
           }
         });
       }
     });
 
-    // Active Workout live interactions
+    // Active Workout live interactions (parches DOM quirúrgicos sin parpadeo ni pérdida de foco)
     const activeStage = $('active-workout-stage');
     activeStage?.addEventListener('click', e => {
       const wk = state.activeWorkout;
@@ -1490,7 +1615,6 @@ export function createWorkoutController(ctx) {
         wk.exercises.splice(idx, 1);
         saveActiveWorkout(wk);
         renderActiveWorkoutStage();
-        renderDiaryTrainingCard();
         return;
       }
 
@@ -1498,7 +1622,7 @@ export function createWorkoutController(ctx) {
       if (addSet) {
         const idx = Number(addSet.dataset.addSet);
         const exItem = wk.exercises[idx];
-        if (!exItem) return;
+        if (!exItem || exItem.sets.length >= 20) return;
         const lastS = exItem.sets[exItem.sets.length - 1] || { weightKg: 0, reps: 10 };
         exItem.sets.push({
           id: `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1513,30 +1637,44 @@ export function createWorkoutController(ctx) {
         return;
       }
 
+      // Parche DOM en el lugar para tipo de serie (N -> W -> D -> F)
       const cycType = e.target.closest('[data-cycle-set-type]');
       if (cycType) {
         const [exIdx, sIdx] = cycType.dataset.cycleSetType.split(':').map(Number);
         const s = wk.exercises[exIdx]?.sets?.[sIdx];
         if (!s) return;
         const curIdx = SET_TYPES.findIndex(t => t.id === s.type);
-        s.type = SET_TYPES[(curIdx + 1) % SET_TYPES.length].id;
+        const nextMeta = SET_TYPES[(curIdx + 1) % SET_TYPES.length];
+        s.type = nextMeta.id;
         saveActiveWorkout(wk);
-        renderActiveWorkoutStage();
+        cycType.className = `set-type-btn type-${nextMeta.id}`;
+        cycType.textContent = nextMeta.id === 'normal' ? String(sIdx + 1) : nextMeta.short;
+        cycType.title = nextMeta.title;
+        cycType.setAttribute('aria-label', `Tipo de serie ${sIdx + 1}: ${nextMeta.title}`);
         return;
       }
 
+      // Parche DOM en el lugar para copiar Anterior
       const copyPrev = e.target.closest('[data-copy-prev]');
       if (copyPrev && !copyPrev.disabled) {
         const [exIdx, sIdx] = copyPrev.dataset.copyPrev.split(':').map(Number);
         const s = wk.exercises[exIdx]?.sets?.[sIdx];
         if (!s) return;
-        s.weightKg = Number(copyPrev.dataset.prevW) || 0;
-        s.reps = Number(copyPrev.dataset.prevR) || 10;
+        s.weightKg = clampWeightKg(copyPrev.dataset.prevW);
+        s.reps = clampReps(copyPrev.dataset.prevR) || 10;
         saveActiveWorkout(wk);
-        renderActiveWorkoutStage();
+        const row = copyPrev.closest('.set-row');
+        if (row) {
+          const wInp = row.querySelector('[data-set-field="weight"]');
+          const rInp = row.querySelector('[data-set-field="reps"]');
+          if (wInp) wInp.value = displayWeightNum(s.weightKg, unit());
+          if (rInp) rInp.value = String(s.reps);
+        }
+        updateActiveWorkoutStatsDom();
         return;
       }
 
+      // Parche DOM en el lugar para marcar serie completada (cero reconstrucción de la lista)
       const doneBtn = e.target.closest('[data-toggle-set-done]');
       if (doneBtn) {
         const [exIdx, sIdx] = doneBtn.dataset.toggleSetDone.split(':').map(Number);
@@ -1547,14 +1685,19 @@ export function createWorkoutController(ctx) {
         if (s.done && !s.reps) {
           const exDef = findExerciseById(exItem.exerciseId, state.customExercises);
           s.reps = exDef?.repRange?.[0] || 10;
+          const row = doneBtn.closest('.set-row');
+          const rInp = row?.querySelector('[data-set-field="reps"]');
+          if (rInp) rInp.value = String(s.reps);
         }
         saveActiveWorkout(wk);
         triggerHaptic(14);
+        doneBtn.classList.toggle('checked', s.done);
+        doneBtn.setAttribute('aria-pressed', s.done ? 'true' : 'false');
+        doneBtn.closest('.set-row')?.classList.toggle('is-done', s.done);
+        updateActiveWorkoutStatsDom();
         if (s.done) {
           startRestTimer(exItem.restSec || 90);
         }
-        renderActiveWorkoutStage();
-        renderDiaryTrainingCard();
         return;
       }
 
@@ -1573,7 +1716,7 @@ export function createWorkoutController(ctx) {
       const wk = state.activeWorkout;
       if (!wk) return;
       if (e.target.id === 'active-wk-name-input') {
-        wk.name = e.target.value;
+        wk.name = e.target.value.slice(0, 80);
         saveActiveWorkout(wk);
         return;
       }
@@ -1584,14 +1727,16 @@ export function createWorkoutController(ctx) {
       const s = wk.exercises[exIdx]?.sets?.[sIdx];
       if (!s) return;
       if (field === 'weight') {
-        const raw = Number(e.target.value) || 0;
-        s.weightKg = unit() === 'lb' ? lbToKg(raw) : Math.round(raw * 10) / 10;
+        const raw = Number(e.target.value);
+        const safe = Number.isFinite(raw) && raw > 0 ? Math.min(unit() === 'lb' ? 2200 : 1500, raw) : 0;
+        s.weightKg = unit() === 'lb' ? clampWeightKg(lbToKg(safe)) : clampWeightKg(safe);
       } else if (field === 'reps') {
-        s.reps = Math.max(0, Math.round(Number(e.target.value) || 0));
+        s.reps = clampReps(e.target.value);
       } else if (field === 'rpe') {
         s.rpe = e.target.value;
       }
       saveActiveWorkout(wk);
+      if (s.done) updateActiveWorkoutStatsDom();
     });
 
     activeStage?.addEventListener('change', e => {
@@ -1607,27 +1752,28 @@ export function createWorkoutController(ctx) {
       }
     });
 
-    // Symmetry View interactions
+    // Symmetry View interactions (selección de músculo y cambio de modo quirúrgicos)
     const symView = $('view-symmetry');
     symView?.addEventListener('click', e => {
       const modeBtn = e.target.closest('[data-map-mode]');
       if (modeBtn) {
-        ui.mapMode = modeBtn.dataset.mapMode === 'volume' ? 'volume' : 'rank';
-        renderSymmetryView();
+        const nextMode = modeBtn.dataset.mapMode === 'volume' ? 'volume' : 'rank';
+        if (ui.mapMode !== nextMode) {
+          ui.mapMode = nextMode;
+          renderBodyMapOnly(getSymmetry());
+        }
         return;
       }
 
       const muscleSvg = e.target.closest('[data-muscle]');
       if (muscleSvg) {
-        ui.selectedMuscle = muscleSvg.dataset.muscle;
-        renderSymmetryView();
+        selectMuscleInPlace(muscleSvg.dataset.muscle);
         return;
       }
 
       const selMuscleBtn = e.target.closest('[data-select-muscle]');
       if (selMuscleBtn) {
-        ui.selectedMuscle = selMuscleBtn.dataset.selectMuscle;
-        renderSymmetryView();
+        selectMuscleInPlace(selMuscleBtn.dataset.selectMuscle);
         return;
       }
 
@@ -1679,38 +1825,37 @@ export function createWorkoutController(ctx) {
       }
     });
 
-    // Keyboard activation on SVG muscle paths
     symView?.addEventListener('keydown', e => {
       if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-muscle]')) {
         e.preventDefault();
-        ui.selectedMuscle = e.target.closest('[data-muscle]').dataset.muscle;
-        renderSymmetryView();
+        selectMuscleInPlace(e.target.closest('[data-muscle]').dataset.muscle);
       }
     });
 
-    // Athlete sex & bodyweight calibration inside Symmetry hero
     symView?.addEventListener('change', e => {
       if (e.target.id === 'sym-sex-select') {
         state.athleteProfile = { ...state.athleteProfile, sex: e.target.value === 'female' ? 'female' : 'male' };
         saveAthleteProfile(state.athleteProfile);
         onAthleteProfileUpdated?.();
         renderSymmetryView();
-        renderDiaryTrainingCard();
       } else if (e.target.id === 'sym-bw-input') {
-        const bw = Math.max(35, Math.min(220, Number(e.target.value) || 72));
+        const raw = Number(e.target.value);
+        const bw = Number.isFinite(raw) && raw >= 35 ? Math.min(220, Math.round(raw * 10) / 10) : 72;
+        e.target.value = String(bw);
         state.athleteProfile = { ...state.athleteProfile, bodyweightKg: bw };
         saveAthleteProfile(state.athleteProfile);
         onAthleteProfileUpdated?.();
         renderSymmetryView();
-        renderDiaryTrainingCard();
       }
     });
 
-    // Exercise Library search & filters
+    // Debounce ligero en buscador de ejercicios para fluidez total en Android
+    let exSearchTimer = null;
     $('ex-lib-search')?.addEventListener('input', e => {
       ui.exQuery = e.target.value;
       ui.exLimit = 18;
-      renderExerciseLibrary();
+      clearTimeout(exSearchTimer);
+      exSearchTimer = setTimeout(() => renderExerciseLibrary(), 60);
     });
     $('ex-lib-muscle')?.addEventListener('change', e => {
       ui.exMuscle = e.target.value;
@@ -1735,11 +1880,11 @@ export function createWorkoutController(ctx) {
     });
     $('custom-exercise-form')?.addEventListener('submit', e => {
       e.preventDefault();
-      const name = $('ce-name').value.trim();
+      const name = $('ce-name').value.trim().slice(0, 80);
       if (!name) return;
       const primary = $('ce-primary').value || 'pecho';
       const equipment = $('ce-equipment').value || 'mancuernas';
-      const cue = $('ce-cue').value.trim() || 'Mantén control técnico en toda la amplitud del movimiento.';
+      const cue = $('ce-cue').value.trim().slice(0, 160) || 'Mantén control técnico en toda la amplitud del movimiento.';
       const bodyweight = $('ce-bodyweight').checked;
       const mInfo = MUSCLE_MAP[primary];
       const pattern = mInfo?.region === 'lower' ? 'legs' : (mInfo?.region === 'core' ? 'core' : (mInfo?.region === 'upper_pull' ? 'pull' : 'push'));
@@ -1772,33 +1917,34 @@ export function createWorkoutController(ctx) {
     $('measurement-form')?.addEventListener('submit', e => {
       e.preventDefault();
       const weightKg = Math.round((Number($('meas-weight').value) || 0) * 10) / 10;
-      if (weightKg < 35 || weightKg > 220) {
+      if (!Number.isFinite(weightKg) || weightKg < 35 || weightKg > 220) {
         showToast('Ingresa un peso válido entre 35 y 220 kg');
         return;
       }
+      const clampCm = (val, min, max) => {
+        const n = Number(val);
+        return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 10) / 10 : 0;
+      };
       const entry = {
         id: `ms-${Date.now()}`,
         dateKey: getTodayKey(),
         weightKg,
-        waistCm: Number($('meas-waist').value) || 0,
-        chestCm: Number($('meas-chest').value) || 0,
-        armsCm: Number($('meas-arms').value) || 0,
-        thighsCm: Number($('meas-thighs').value) || 0,
-        bodyFatPct: Number($('meas-bf').value) || 0
+        waistCm: clampCm($('meas-waist').value, 40, 200),
+        chestCm: clampCm($('meas-chest').value, 50, 200),
+        armsCm: clampCm($('meas-arms').value, 18, 80),
+        thighsCm: clampCm($('meas-thighs').value, 30, 120),
+        bodyFatPct: clampCm($('meas-bf').value, 3, 65)
       };
-      // Reemplaza si ya registró hoy o agrega nuevo
       const others = state.measurements.filter(m => m.dateKey !== entry.dateKey);
       state.measurements = [entry, ...others];
       saveMeasurements(state.measurements);
 
-      // Actualiza automáticamente peso del atleta para calibrar Symmetry y TDEE
       state.athleteProfile = { ...state.athleteProfile, bodyweightKg: weightKg };
       saveAthleteProfile(state.athleteProfile);
       onAthleteProfileUpdated?.();
 
       e.target.reset();
       renderSymmetryView();
-      renderDiaryTrainingCard();
       showToast(`Peso registrado (${weightKg} kg) y rangos Symmetry calibrados`);
     });
 
@@ -1809,11 +1955,13 @@ export function createWorkoutController(ctx) {
     $('plate-bar-select')?.addEventListener('change', renderPlateCalculatorOutput);
 
     // Modal: Exercise Picker
+    let pickerTimer = null;
     $('exercise-picker-close-btn')?.addEventListener('click', closeExercisePickerModal);
     $('exercise-picker-modal')?.addEventListener('click', e => { if (e.target === $('exercise-picker-modal')) closeExercisePickerModal(); });
     $('picker-search-input')?.addEventListener('input', e => {
       ui.pickerQuery = e.target.value;
-      renderExercisePickerList();
+      clearTimeout(pickerTimer);
+      pickerTimer = setTimeout(() => renderExercisePickerList(), 50);
     });
     $('picker-muscle-select')?.addEventListener('change', e => {
       ui.pickerMuscle = e.target.value;
@@ -1859,7 +2007,7 @@ export function createWorkoutController(ctx) {
       if (!field) return;
       const idx = Number(e.target.dataset.rbIdx);
       const it = ui.routineDraftExercises[idx];
-      if (it) it[field] = Math.max(1, Math.round(Number(e.target.value) || 1));
+      if (it) it[field] = Math.max(1, Math.min(50, Math.round(Number(e.target.value) || 1)));
     });
     $('rb-exercises-list')?.addEventListener('click', e => {
       const del = e.target.closest('[data-rb-del]');
@@ -1869,7 +2017,7 @@ export function createWorkoutController(ctx) {
     });
     $('routine-builder-form')?.addEventListener('submit', e => {
       e.preventDefault();
-      const name = $('rb-name').value.trim();
+      const name = $('rb-name').value.trim().slice(0, 80);
       if (!name) return;
       if (ui.routineDraftExercises.length === 0) {
         showToast('Añade al menos 1 ejercicio a tu rutina');
@@ -1879,7 +2027,7 @@ export function createWorkoutController(ctx) {
         id: `rt-${Date.now()}`,
         name,
         tag: `Personalizada · ${ui.routineDraftExercises.length} ejercicios`,
-        focus: $('rb-focus').value.trim() || 'Rutina personalizada',
+        focus: $('rb-focus').value.trim().slice(0, 140) || 'Rutina personalizada',
         custom: true,
         exercises: ui.routineDraftExercises.map(x => ({ ...x }))
       };
@@ -1899,7 +2047,6 @@ export function createWorkoutController(ctx) {
       switchView('symmetry');
     });
 
-    // Restore active timer loop if user reloaded during an active workout
     if (state.activeWorkout) {
       ensureClockLoop();
     }

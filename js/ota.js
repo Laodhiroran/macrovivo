@@ -1,4 +1,4 @@
-export const APP_VERSION = '5.0.0';
+export const APP_VERSION = '5.0.1';
 export const OTA_MANIFEST_URL = 'https://laodhiroran.github.io/macrovivo/ota/manifest.json';
 
 const ALLOWED_OTA_PREFIXES = [

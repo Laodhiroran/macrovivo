@@ -110,14 +110,28 @@ export const PRESET_ROUTINES = [
 const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
 const PLATES_LB = [45, 35, 25, 10, 5, 2.5];
 
+export function clampWeightKg(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.round(Math.min(1500, n) * 10) / 10;
+}
+
+export function clampReps(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(500, Math.round(n));
+}
+
 /**
  * Calculadora de discos por lado para barra olímpica (kg o lb).
  */
 export function calculateBarbellPlates(targetWeight, options = {}) {
   const unit = options.unit === 'lb' ? 'lb' : 'kg';
   const defaultBar = unit === 'lb' ? 45 : 20;
-  const barWeight = options.barWeight !== undefined ? Math.max(0, Number(options.barWeight) || 0) : defaultBar;
-  const target = Math.max(0, Number(targetWeight) || 0);
+  const maxTarget = unit === 'lb' ? 2200 : 1000;
+  const barWeight = options.barWeight !== undefined ? Math.max(0, Math.min(100, Number(options.barWeight) || 0)) : defaultBar;
+  const rawTarget = Number(targetWeight);
+  const target = Number.isFinite(rawTarget) ? Math.max(0, Math.min(maxTarget, rawTarget)) : 0;
   const available = unit === 'lb' ? PLATES_LB : PLATES_KG;
 
   if (target <= barWeight) {

@@ -5,6 +5,8 @@ import {
   PRESET_ROUTINES,
   kgToLb,
   lbToKg,
+  clampWeightKg,
+  clampReps,
   formatWeight,
   calculateBarbellPlates,
   getLastExercisePerformance,
@@ -14,11 +16,16 @@ import {
   estimateWorkoutCalories
 } from '../js/workout.js';
 
-test('kg/lb unit conversions round cleanly and format properly', () => {
+test('kg/lb unit conversions and numeric sanitizers clamp negative/absurd values cleanly', () => {
   assert.equal(kgToLb(100), 220.5);
   assert.equal(lbToKg(225), 102.1);
   assert.equal(formatWeight(80, 'kg'), '80 kg');
   assert.equal(formatWeight(60, 'lb'), '132.3 lb');
+  assert.equal(clampWeightKg(-40), 0);
+  assert.equal(clampWeightKg(99999), 1500);
+  assert.equal(clampWeightKg('abc'), 0);
+  assert.equal(clampReps(-5), 0);
+  assert.equal(clampReps(9999), 500);
 });
 
 test('PRESET_ROUTINES reference valid exercises from EXERCISES_DB', () => {
@@ -32,7 +39,7 @@ test('PRESET_ROUTINES reference valid exercises from EXERCISES_DB', () => {
   }
 });
 
-test('calculateBarbellPlates computes exact plates per side in kg and lb', () => {
+test('calculateBarbellPlates computes exact plates per side and clamps extreme weights', () => {
   const resKg = calculateBarbellPlates(100, { unit: 'kg', barWeight: 20 });
   assert.equal(resKg.perSideWeight, 40);
   assert.equal(resKg.achievableWeight, 100);
@@ -47,6 +54,11 @@ test('calculateBarbellPlates computes exact plates per side in kg and lb', () =>
   const barOnly = calculateBarbellPlates(20, { unit: 'kg', barWeight: 20 });
   assert.deepEqual(barOnly.platesPerSide, []);
   assert.equal(barOnly.achievableWeight, 20);
+
+  const clamped = calculateBarbellPlates(99999, { unit: 'kg', barWeight: 20 });
+  assert.equal(clamped.achievableWeight, 1000);
+  const neg = calculateBarbellPlates(-50, { unit: 'kg', barWeight: 20 });
+  assert.deepEqual(neg.platesPerSide, []);
 });
 
 test('suggestProgressiveOverload recommends weight increase when top of rep range is reached', () => {

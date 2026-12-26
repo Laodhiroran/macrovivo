@@ -12,7 +12,7 @@ const bundlePath = path.join(otaDir, 'bundle.zip');
 const manifestPath = path.join(otaDir, 'manifest.json');
 
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const version = pkg.version || '5.0.0';
+const version = pkg.version || '5.0.1';
 const minNativeVersionCode = 410;
 
 // 1. Rebuild clean www/ runtime assets
@@ -51,11 +51,11 @@ const manifest = {
   version,
   minNativeVersionCode,
   bundleUrl: 'https://laodhiroran.github.io/macrovivo/ota/bundle.zip',
-  apkUrl: `https://laodhiroran.github.io/macrovivo/download/MacroVivo-v${version.split('.').slice(0, 2).join('.')}.apk`,
+  apkUrl: `https://laodhiroran.github.io/macrovivo/download/MacroVivo-v${version}.apk`,
   sha256,
   size: zipBytes.length,
   releasedAt: new Date().toISOString(),
-  notes: 'MacroVivo v5.0: Suite de entrenamiento Symmetry con mapa muscular interactivo, 9 rangos de fuerza, 127 ejercicios, calculadora de discos, cronómetro de descanso, medidas corporales y lista de compras inteligente estilo Fitia.'
+  notes: 'MacroVivo v5.0.1: Corrección de glitches visuales (apilamiento de modales, textos largos en tarjetas y notificaciones, barra de descanso móvil, límites de discos y entradas extremas) y optimización de rendimiento (búsqueda O(1), memoización de Simetría, parches quirúrgicos del DOM sin parpadeo ni pérdida de foco).'
 };
 
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');

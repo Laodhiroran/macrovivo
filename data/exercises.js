@@ -983,13 +983,6 @@ const RAW_EXERCISES = [
   }
 ];
 
-export const EXERCISES_DB = RAW_EXERCISES.map(ex => ({
-  bodyweight: false,
-  bwFactor: 0.85,
-  unilateral: false,
-  ...ex
-}));
-
 export function normalizeExerciseText(str = '') {
   return String(str)
     .toLowerCase()
@@ -998,17 +991,37 @@ export function normalizeExerciseText(str = '') {
     .trim();
 }
 
+export const EXERCISES_DB = RAW_EXERCISES.map(ex => ({
+  bodyweight: false,
+  bwFactor: 0.85,
+  unilateral: false,
+  ...ex,
+  _searchText: normalizeExerciseText(
+    `${ex.name} ${ex.primary} ${(ex.secondary || []).join(' ')} ${ex.equipment}`
+  )
+}));
+
+export const EXERCISES_BY_ID = new Map(EXERCISES_DB.map(ex => [ex.id, ex]));
+
 export function getAllExercises(customExercises = []) {
-  return [...(Array.isArray(customExercises) ? customExercises : []), ...EXERCISES_DB];
+  return Array.isArray(customExercises) && customExercises.length > 0
+    ? [...customExercises, ...EXERCISES_DB]
+    : EXERCISES_DB;
 }
 
 export function findExerciseById(id, customExercises = []) {
-  return getAllExercises(customExercises).find(e => e.id === id) || null;
+  if (!id) return null;
+  if (Array.isArray(customExercises) && customExercises.length > 0) {
+    const custom = customExercises.find(e => e.id === id);
+    if (custom) return custom;
+  }
+  return EXERCISES_BY_ID.get(id) || null;
 }
 
 export function searchExercises(query = '', customExercises = [], filters = {}) {
   const all = getAllExercises(customExercises);
   const q = normalizeExerciseText(query);
+  const tokens = q ? q.split(/\s+/) : null;
   const { muscle = 'all', equipment = 'all', pattern = 'all' } = filters;
 
   return all.filter(ex => {
@@ -1019,11 +1032,11 @@ export function searchExercises(query = '', customExercises = [], filters = {}) 
     }
     if (equipment && equipment !== 'all' && ex.equipment !== equipment) return false;
     if (pattern && pattern !== 'all' && ex.pattern !== pattern) return false;
-    if (!q) return true;
+    if (!tokens) return true;
 
-    const hay = normalizeExerciseText(
+    const hay = ex._searchText || normalizeExerciseText(
       `${ex.name} ${ex.primary} ${(ex.secondary || []).join(' ')} ${ex.equipment}`
     );
-    return q.split(/\s+/).every(tok => hay.includes(tok));
+    return tokens.every(tok => hay.includes(tok));
   });
 }
