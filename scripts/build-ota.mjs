@@ -12,7 +12,7 @@ const bundlePath = path.join(otaDir, 'bundle.zip');
 const manifestPath = path.join(otaDir, 'manifest.json');
 
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const version = pkg.version || '4.1.0';
+const version = pkg.version || '5.0.0';
 const minNativeVersionCode = 410;
 
 // 1. Rebuild clean www/ runtime assets
@@ -55,7 +55,7 @@ const manifest = {
   sha256,
   size: zipBytes.length,
   releasedAt: new Date().toISOString(),
-  notes: 'Actualizaciones automáticas OTA verificadas por SHA-256 e integración de skills ECC e Impeccable.'
+  notes: 'MacroVivo v5.0: Suite de entrenamiento Symmetry con mapa muscular interactivo, 9 rangos de fuerza, 127 ejercicios, calculadora de discos, cronómetro de descanso, medidas corporales y lista de compras inteligente estilo Fitia.'
 };
 
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');

@@ -1,7 +1,7 @@
 {
-  "name": "MacroVivo: Diario de Macros y Recetas",
+  "name": "MacroVivo: Nutrición, Fuerza y Simetría",
   "short_name": "MacroVivo",
-  "description": "Calcula calorías, proteínas, carbohidratos y grasas de cualquier comida al instante y arma recetas con tus insumos en casa.",
+  "description": "App integral de nutrición, recetas con lista de compras, registro de entrenamientos y mapa muscular Symmetry.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#F2F5F3",

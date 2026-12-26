@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>MacroVivo: Diario de Macros y Recetas</title>
-  <meta name="description" content="Escribe cualquier comida para conocer sus calorías, proteínas, carbohidratos, grasas y fibra. Arma recetas con los insumos que tienes en casa y lleva tu diario desde cualquier dispositivo." />
+  <title>MacroVivo: Nutrición, Fuerza y Simetría</title>
+  <meta name="description" content="Tu app fitness definitiva: registra tus macros diarios, cocina con lo que tienes en casa, entrena con sobrecarga progresiva y sube tus rangos musculares en el mapa de simetría." />
   <meta name="theme-color" id="meta-theme-color" content="#113B28" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="color-scheme" content="light dark" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./fonts/fonts.css?v=4.1" />
-  <link rel="stylesheet" href="./index.css?v=4.1" />
+  <link rel="stylesheet" href="./fonts/fonts.css?v=5.0" />
+  <link rel="stylesheet" href="./index.css?v=5.0" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
@@ -33,7 +33,7 @@
             </span>
             <span class="brand-text">
               <span class="brand-name">MacroVivo</span>
-              <span class="brand-tagline">Nutrición y Macros</span>
+              <span class="brand-tagline">Nutrición y Fuerza</span>
             </span>
           </a>
 
@@ -46,19 +46,15 @@
 
         <nav class="side-nav" role="tablist" aria-label="Vistas principales">
           <div class="side-nav-group">
-            <span class="side-nav-group-label">Diario</span>
+            <span class="side-nav-group-label">Nutrición</span>
             <button type="button" class="side-nav-btn" role="tab" id="tab-calc" data-view="calc" aria-selected="true" aria-controls="view-calc" aria-label="Mi Diario" title="Mi Diario">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
               <span class="nav-label">Mi Diario</span>
             </button>
-            <button type="button" class="side-nav-btn" role="tab" id="tab-recipes" data-view="recipes" aria-selected="false" aria-controls="view-recipes" aria-label="Recetas en Casa" title="Recetas en Casa">
+            <button type="button" class="side-nav-btn" role="tab" id="tab-recipes" data-view="recipes" aria-selected="false" aria-controls="view-recipes" aria-label="Recetas y Compras" title="Recetas y Compras">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>
-              <span class="nav-label">Recetas en Casa</span>
+              <span class="nav-label">Recetas y Compras</span>
             </button>
-          </div>
-
-          <div class="side-nav-group">
-            <span class="side-nav-group-label">Herramientas</span>
             <button type="button" class="side-nav-btn" role="tab" id="tab-explore" data-view="explore" aria-selected="false" aria-controls="view-explore" aria-label="Catálogo nutricional" title="Catálogo nutricional">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
               <span class="nav-label">Catálogo nutricional</span>
@@ -67,14 +63,27 @@
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
               <span class="nav-label">Comparar X vs Y</span>
             </button>
-            <button type="button" class="side-nav-btn" role="tab" id="tab-custom" data-view="custom" aria-selected="false" aria-controls="view-custom" aria-label="Mis Alimentos" title="Mis Alimentos">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-              <span class="nav-label">Mis Alimentos</span>
+          </div>
+
+          <div class="side-nav-group">
+            <span class="side-nav-group-label">Entrenamiento</span>
+            <button type="button" class="side-nav-btn" role="tab" id="tab-workout" data-view="workout" aria-selected="false" aria-controls="view-workout" aria-label="Entrenar y Rutinas" title="Entrenar y Rutinas">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>
+              <span class="nav-label">Entrenar</span>
+              <span class="nav-live-dot" id="sidebar-workout-dot" hidden aria-label="Sesión activa"></span>
+            </button>
+            <button type="button" class="side-nav-btn" role="tab" id="tab-symmetry" data-view="symmetry" aria-selected="false" aria-controls="view-symmetry" aria-label="Simetría y Mapa Muscular" title="Simetría y Mapa Muscular">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 19 6 19 14 12 22 5 14 5 6 12 2"/><path d="M12 2v20M5 6l7 4 7-4"/></svg>
+              <span class="nav-label">Simetría y Mapa</span>
             </button>
           </div>
 
           <div class="side-nav-group">
-            <span class="side-nav-group-label">Configuración</span>
+            <span class="side-nav-group-label">Cuenta</span>
+            <button type="button" class="side-nav-btn" role="tab" id="tab-custom" data-view="custom" aria-selected="false" aria-controls="view-custom" aria-label="Mis Alimentos y Respaldo" title="Mis Alimentos y Respaldo">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <span class="nav-label">Mis Alimentos</span>
+            </button>
             <button type="button" class="side-nav-btn" role="tab" id="tab-goals" data-view="goals" aria-selected="false" aria-controls="view-goals" aria-label="Objetivos" title="Objetivos">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
               <span class="nav-label">Objetivos</span>
@@ -386,6 +395,14 @@
             </div>
 
             <aside class="insights-column" aria-label="Panel de seguimiento">
+              <section class="widget-card training-sync-card" id="diary-training-card" aria-labelledby="diary-training-heading">
+                <div class="widget-head">
+                  <h2 class="widget-title" id="diary-training-heading">Entrenamiento de hoy</h2>
+                  <span class="rank-pill rank-tier-unranked" id="diary-symmetry-badge">Sin rango</span>
+                </div>
+                <div id="diary-training-body" class="training-sync-body"></div>
+              </section>
+
               <section class="widget-card" aria-labelledby="water-heading">
                 <div class="widget-head">
                   <h2 class="widget-title" id="water-heading">Hidratación</h2>
@@ -443,11 +460,11 @@
           </div>
         </section>
 
-        <!-- View 2: Pantry-driven recipes -->
+        <!-- View 2: Pantry-driven recipes & Smart Shopping List -->
         <section id="view-recipes" class="view-panel" role="tabpanel" aria-labelledby="tab-recipes" hidden>
           <div class="page-header">
             <h2>Recetas con lo que tienes en casa</h2>
-            <p>Indica los insumos disponibles en tu cocina y calcularemos recetas con gramos exactos para cuadrar tus macros diarios.</p>
+            <p>Indica los insumos disponibles en tu cocina para armar recetas con gramos exactos y generar tu lista de compras automática.</p>
           </div>
 
           <div class="recipe-target-banner" id="recipe-target-banner">
@@ -465,6 +482,20 @@
               </div>
             </div>
           </div>
+
+          <section class="panel-card shopping-list-card" id="shopping-list-card" aria-labelledby="shopping-list-heading" hidden>
+            <div class="panel-header">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h3 class="panel-title" id="shopping-list-heading">Lista de compras inteligente</h3>
+                <span class="panel-count tabular" id="shopping-count-badge">0 productos</span>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" id="shopping-copy-btn">Copiar para WhatsApp</button>
+                <button type="button" class="btn-danger-ghost" id="shopping-clear-btn">Vaciar lista</button>
+              </div>
+            </div>
+            <div class="shopping-groups" id="shopping-groups"></div>
+          </section>
 
           <section class="panel-card pantry-card" aria-labelledby="pantry-heading">
             <div class="panel-header">
@@ -674,8 +705,8 @@
               </div>
 
               <div class="panel-card">
-                <h3 class="panel-title" style="margin-bottom: 6px;">Respaldo entre dispositivos</h3>
-                <p style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">Exporta tu historial, agua, metas y recetas en un archivo JSON para llevarlos a otro teléfono o computadora.</p>
+                <h3 class="panel-title" style="margin-bottom: 6px;">Respaldo completo entre dispositivos</h3>
+                <p style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">Exporta tu historial nutricional, agua, metas, despensa, entrenamientos, rutinas, ejercicios propios y medidas corporales en un archivo JSON.</p>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                   <button type="button" class="btn-secondary" id="export-backup-btn">Exportar respaldo (.json)</button>
                   <label class="btn-secondary" for="import-backup-input">
@@ -688,10 +719,10 @@
               <div class="panel-card native-only" id="ota-update-card">
                 <div class="panel-header">
                   <h3 class="panel-title">Actualizaciones automáticas</h3>
-                  <span class="panel-count tabular" id="ota-version-badge">v4.1.0</span>
+                  <span class="panel-count tabular" id="ota-version-badge">v5.0.0</span>
                 </div>
                 <p id="ota-status-text" style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
-                  Las mejoras de diseño, alimentos y recetas se descargan automáticamente sin volver a instalar el APK.
+                  Las mejoras de diseño, alimentos, recetas y ejercicios se descargan automáticamente sin volver a instalar el APK.
                 </p>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                   <button type="button" class="btn-secondary" id="ota-check-btn">Buscar actualizaciones</button>
@@ -792,13 +823,226 @@
           </div>
         </section>
 
+        <!-- View 7: Symmetry + Hevy Live Workout & Routines -->
+        <section id="view-workout" class="view-panel" role="tabpanel" aria-labelledby="tab-workout" hidden>
+          <div class="page-header page-header-split">
+            <div>
+              <h2>Entrenamiento y Rutinas</h2>
+              <p>Registra series en 2 toques con sobrecarga progresiva, cronómetro de descanso y récords personales sin límites ni suscripciones.</p>
+            </div>
+            <div class="workout-header-tools">
+              <div class="unit-toggle-group" role="group" aria-label="Unidad de peso">
+                <button type="button" class="unit-toggle-btn active" data-weight-unit="kg" aria-pressed="true">kg</button>
+                <button type="button" class="unit-toggle-btn" data-weight-unit="lb" aria-pressed="false">lb</button>
+              </div>
+              <button type="button" class="btn-secondary" id="open-plate-calc-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>Discos barra</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active live workout workspace (visible when a session is running) -->
+          <div id="active-workout-stage" hidden></div>
+
+          <!-- Workout hub (visible when no active workout is running) -->
+          <div id="workout-hub-stage">
+            <section class="workout-hero" id="workout-hero-board" aria-label="Resumen de entrenamiento y simetría"></section>
+
+            <section class="panel-card" aria-labelledby="routines-heading" style="margin-top: 18px;">
+              <div class="panel-header">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <h3 class="panel-title" id="routines-heading">Programas y rutinas ilimitadas</h3>
+                  <span class="panel-count tabular" id="routines-count-badge">6 rutinas</span>
+                </div>
+                <button type="button" class="btn-primary" id="open-routine-builder-btn">+ Crear rutina</button>
+              </div>
+              <div class="routines-grid" id="routines-grid"></div>
+            </section>
+
+            <section class="panel-card" aria-labelledby="history-heading" style="margin-top: 18px;">
+              <div class="panel-header">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <h3 class="panel-title" id="history-heading">Historial de sesiones</h3>
+                  <span class="panel-count tabular" id="workout-history-count">0 sesiones</span>
+                </div>
+                <button type="button" class="link-btn" id="jump-symmetry-from-workout">Ver mapa muscular</button>
+              </div>
+              <div class="workout-history-list" id="workout-history-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- View 8: Symmetry Muscle Map, 9-Tier Ranks, 125+ Exercises & Body Measurements -->
+        <section id="view-symmetry" class="view-panel" role="tabpanel" aria-labelledby="tab-symmetry" hidden>
+          <div class="page-header page-header-split">
+            <div>
+              <h2>Simetría y Mapa Muscular</h2>
+              <p>Evalúa tu fuerza relativa en 9 rangos (Hierro a Simétrico), detecta desbalances musculares y explora más de 125 ejercicios.</p>
+            </div>
+            <button type="button" class="btn-primary" id="symmetry-start-workout-btn">Entrenar ahora</button>
+          </div>
+
+          <section class="symmetry-hero" id="symmetry-hero-board" aria-label="Rango global de simetría"></section>
+
+          <div class="symmetry-map-grid">
+            <section class="panel-card body-map-card" aria-labelledby="bodymap-heading">
+              <div class="panel-header">
+                <h3 class="panel-title" id="bodymap-heading">Mapa anatómico interactivo</h3>
+                <div class="map-mode-toggle" role="group" aria-label="Modo del mapa muscular">
+                  <button type="button" class="map-mode-btn active" data-map-mode="rank" aria-pressed="true">Rangos</button>
+                  <button type="button" class="map-mode-btn" data-map-mode="volume" aria-pressed="false">Volumen 7d</button>
+                </div>
+              </div>
+              <p class="map-hint-text">Toca cualquier grupo muscular de frente o espalda para inspeccionar tu rango, series semanales y ejercicios.</p>
+              <div class="body-map-canvas" id="body-map-canvas"></div>
+              <div class="body-map-legend" id="body-map-legend"></div>
+            </section>
+
+            <div class="symmetry-detail-col">
+              <section class="panel-card" id="muscle-inspector-card" aria-labelledby="muscle-inspector-heading">
+                <h3 class="panel-title" id="muscle-inspector-heading">Detalle muscular</h3>
+                <div id="muscle-inspector-body"></div>
+              </section>
+
+              <section class="panel-card" aria-labelledby="imbalances-heading">
+                <div class="panel-header">
+                  <h3 class="panel-title" id="imbalances-heading">Balance y prioridades</h3>
+                  <span class="panel-count tabular" id="imbalances-count-badge">0 alertas</span>
+                </div>
+                <div class="imbalance-list" id="imbalances-list"></div>
+              </section>
+            </div>
+          </div>
+
+          <section class="panel-card" aria-labelledby="all-muscles-heading" style="margin-top: 18px;">
+            <div class="panel-header">
+              <h3 class="panel-title" id="all-muscles-heading">Rangos por grupo muscular (12 grupos)</h3>
+              <span class="panel-count tabular" id="ranked-muscles-badge">0 / 12 con rango</span>
+            </div>
+            <div class="muscle-tiles-grid" id="muscle-tiles-grid"></div>
+          </section>
+
+          <section class="panel-card" aria-labelledby="exercise-lib-heading" style="margin-top: 18px;">
+            <div class="panel-header">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h3 class="panel-title" id="exercise-lib-heading">Base de ejercicios</h3>
+                <span class="panel-count tabular" id="exercise-lib-count">127 ejercicios</span>
+              </div>
+              <button type="button" class="btn-secondary" id="toggle-custom-ex-form-btn">+ Crear ejercicio propio</button>
+            </div>
+
+            <form class="custom-ex-inline-form" id="custom-exercise-form" hidden>
+              <div class="form-grid">
+                <div class="form-field full">
+                  <label for="ce-name">Nombre del ejercicio</label>
+                  <input type="text" id="ce-name" class="field-input" placeholder="Ej: Press en máquina convergente" required />
+                </div>
+                <div class="form-field">
+                  <label for="ce-primary">Músculo principal</label>
+                  <select id="ce-primary" class="field-input"></select>
+                </div>
+                <div class="form-field">
+                  <label for="ce-equipment">Equipamiento</label>
+                  <select id="ce-equipment" class="field-input"></select>
+                </div>
+                <div class="form-field full">
+                  <label for="ce-cue">Consejo clave de técnica (opcional)</label>
+                  <input type="text" id="ce-cue" class="field-input" placeholder="Ej: Controla la bajada en 2 segundos y pausa al final." />
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:12px;">
+                <label class="checkbox-inline" for="ce-bodyweight">
+                  <input type="checkbox" id="ce-bodyweight" />
+                  <span>Usa mi peso corporal (calistenia / dominadas / fondos)</span>
+                </label>
+                <div style="display:flex; gap:8px;">
+                  <button type="button" class="btn-secondary" id="cancel-custom-ex-btn">Cancelar</button>
+                  <button type="submit" class="btn-primary">Guardar ejercicio</button>
+                </div>
+              </div>
+            </form>
+
+            <div class="exercise-lib-toolbar">
+              <div class="form-field">
+                <label for="ex-lib-search">Buscar ejercicio</label>
+                <input type="text" id="ex-lib-search" class="field-input" placeholder="Ej: hip thrust, press banca, dominadas, curl..." autocomplete="off" />
+              </div>
+              <div class="form-field">
+                <label for="ex-lib-muscle">Músculo</label>
+                <select id="ex-lib-muscle" class="field-input">
+                  <option value="all">Todos los músculos</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="ex-lib-equip">Equipamiento</label>
+                <select id="ex-lib-equip" class="field-input">
+                  <option value="all">Todo equipamiento</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="exercise-lib-grid" id="exercise-lib-grid"></div>
+            <div class="recipes-more-wrap" id="exercise-lib-more-wrap" hidden></div>
+          </section>
+
+          <section class="panel-card" aria-labelledby="measurements-heading" style="margin-top: 18px;">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title" id="measurements-heading">Peso corporal y medidas</h3>
+                <p style="margin:2px 0 0; font-size:0.84rem; color:var(--ink-secondary);">Tu último peso calibra automáticamente tus rangos Symmetry y tu gasto calórico.</p>
+              </div>
+              <span class="panel-count tabular" id="measurements-trend-badge">Sin registros</span>
+            </div>
+
+            <div class="measurements-layout">
+              <form class="measurements-form" id="measurement-form">
+                <div class="form-grid">
+                  <div class="form-field">
+                    <label for="meas-weight">Peso corporal (kg)</label>
+                    <input type="number" id="meas-weight" class="field-input tabular" min="35" max="220" step="0.1" placeholder="72.5" required />
+                  </div>
+                  <div class="form-field">
+                    <label for="meas-waist">Cintura (cm)</label>
+                    <input type="number" id="meas-waist" class="field-input tabular" min="45" max="180" step="0.5" placeholder="80" />
+                  </div>
+                  <div class="form-field">
+                    <label for="meas-chest">Pecho (cm)</label>
+                    <input type="number" id="meas-chest" class="field-input tabular" min="60" max="180" step="0.5" placeholder="100" />
+                  </div>
+                  <div class="form-field">
+                    <label for="meas-arms">Brazos (cm)</label>
+                    <input type="number" id="meas-arms" class="field-input tabular" min="20" max="70" step="0.5" placeholder="36" />
+                  </div>
+                  <div class="form-field">
+                    <label for="meas-thighs">Muslos (cm)</label>
+                    <input type="number" id="meas-thighs" class="field-input tabular" min="35" max="100" step="0.5" placeholder="56" />
+                  </div>
+                  <div class="form-field">
+                    <label for="meas-bf">% Grasa (opcional)</label>
+                    <input type="number" id="meas-bf" class="field-input tabular" min="4" max="55" step="0.1" placeholder="15.0" />
+                  </div>
+                </div>
+                <div style="margin-top: 12px;">
+                  <button type="submit" class="btn-primary" id="save-measurement-btn">Registrar peso y medidas</button>
+                </div>
+              </form>
+
+              <div class="measurements-chart-box">
+                <div id="weight-trend-chart"></div>
+                <div class="measurements-history" id="measurements-history"></div>
+              </div>
+            </div>
+          </section>
+        </section>
+
         <footer class="site-footer">
           <span>
-            MacroVivo · Diario nutricional autónomo
-            <span class="web-only"> · <a href="./download/MacroVivo-v4.1.apk" download="MacroVivo-v4.1.apk">Descargar app Android (.apk)</a></span>
+            MacroVivo · Nutrición, Fuerza y Simetría
+            <span class="web-only"> · <a href="./download/MacroVivo-v5.0.apk" download="MacroVivo-v5.0.apk">Descargar app Android (.apk)</a></span>
           </span>
           <span>
-            Datos referenciales de <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> y
+            Datos nutricionales referenciales de <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> y
             <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> (ODbL).
           </span>
         </footer>
@@ -819,18 +1063,20 @@
 
         <nav class="side-nav" aria-label="Menú completo" style="margin-top: 14px;">
           <div class="side-nav-group">
-            <span class="side-nav-group-label">Diario</span>
+            <span class="side-nav-group-label">Nutrición</span>
             <button type="button" class="side-nav-btn" data-view="calc" data-drawer-nav="true" aria-selected="true">Mi Diario</button>
-            <button type="button" class="side-nav-btn" data-view="recipes" data-drawer-nav="true" aria-selected="false">Recetas en Casa</button>
-          </div>
-          <div class="side-nav-group">
-            <span class="side-nav-group-label">Herramientas</span>
+            <button type="button" class="side-nav-btn" data-view="recipes" data-drawer-nav="true" aria-selected="false">Recetas y Compras</button>
             <button type="button" class="side-nav-btn" data-view="explore" data-drawer-nav="true" aria-selected="false">Catálogo nutricional</button>
             <button type="button" class="side-nav-btn" data-view="compare" data-drawer-nav="true" aria-selected="false">Comparar X vs Y</button>
-            <button type="button" class="side-nav-btn" data-view="custom" data-drawer-nav="true" aria-selected="false">Mis Alimentos y respaldo</button>
           </div>
           <div class="side-nav-group">
-            <span class="side-nav-group-label">Configuración</span>
+            <span class="side-nav-group-label">Entrenamiento</span>
+            <button type="button" class="side-nav-btn" data-view="workout" data-drawer-nav="true" aria-selected="false">Entrenar y Rutinas</button>
+            <button type="button" class="side-nav-btn" data-view="symmetry" data-drawer-nav="true" aria-selected="false">Simetría y Mapa Muscular</button>
+          </div>
+          <div class="side-nav-group">
+            <span class="side-nav-group-label">Cuenta</span>
+            <button type="button" class="side-nav-btn" data-view="custom" data-drawer-nav="true" aria-selected="false">Mis Alimentos y respaldo</button>
             <button type="button" class="side-nav-btn" data-view="goals" data-drawer-nav="true" aria-selected="false">Objetivos diarios</button>
           </div>
         </nav>
@@ -840,13 +1086,26 @@
     </div>
   </div>
 
-  <!-- Fixed mobile Material 3 bottom navigation bar (compact width only) -->
+  <!-- Fixed mobile Material 3 bottom navigation bar (5 primary hubs on compact width) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
     <button type="button" class="mob-nav-btn" data-view="calc" aria-selected="true">
       <span class="mob-nav-pill" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
       </span>
       <span>Diario</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="workout" aria-selected="false">
+      <span class="mob-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></svg>
+        <span class="mob-live-dot" id="mob-workout-dot" hidden></span>
+      </span>
+      <span>Entreno</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="symmetry" aria-selected="false">
+      <span class="mob-nav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 6 19 14 12 22 5 14 5 6 12 2"/><path d="M12 2v20M5 6l7 4 7-4"/></svg>
+      </span>
+      <span>Simetría</span>
     </button>
     <button type="button" class="mob-nav-btn" data-view="recipes" aria-selected="false">
       <span class="mob-nav-pill" aria-hidden="true">
@@ -859,18 +1118,6 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       </span>
       <span>Catálogo</span>
-    </button>
-    <button type="button" class="mob-nav-btn" data-view="compare" aria-selected="false">
-      <span class="mob-nav-pill" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
-      </span>
-      <span>Comparar</span>
-    </button>
-    <button type="button" class="mob-nav-btn" data-view="goals" aria-selected="false">
-      <span class="mob-nav-pill" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-      </span>
-      <span>Metas</span>
     </button>
   </nav>
 
@@ -903,12 +1150,128 @@
     </div>
   </div>
 
+  <!-- Modal: Barbell Plate Calculator -->
+  <div class="modal-backdrop" id="plate-modal" role="dialog" aria-modal="true" aria-labelledby="plate-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="plate-modal-title">Calculadora de discos</h2>
+        <button type="button" class="icon-btn" id="plate-close-btn" aria-label="Cerrar calculadora de discos">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="plate-target-input">Peso total objetivo</label>
+          <input type="number" id="plate-target-input" class="field-input tabular" min="0" step="2.5" value="100" />
+        </div>
+        <div class="form-field">
+          <label for="plate-bar-select">Peso de la barra</label>
+          <select id="plate-bar-select" class="field-input">
+            <option value="20">Olímpica estándar (20 kg / 45 lb)</option>
+            <option value="15">Olímpica ligera (15 kg / 35 lb)</option>
+            <option value="10">Barra Z / corta (10 kg / 25 lb)</option>
+            <option value="0">Sin barra / Máquina</option>
+          </select>
+        </div>
+      </div>
+      <div class="plate-visual-output" id="plate-visual-output"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Exercise Picker (Active Workout & Routine Builder) -->
+  <div class="modal-backdrop" id="exercise-picker-modal" role="dialog" aria-modal="true" aria-labelledby="exercise-picker-title" hidden>
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <h2 id="exercise-picker-title">Añadir ejercicio</h2>
+        <button type="button" class="icon-btn" id="exercise-picker-close-btn" aria-label="Cerrar selector de ejercicios">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="picker-filters-row">
+        <div class="form-field">
+          <label for="picker-search-input">Buscar ejercicio</label>
+          <input type="text" id="picker-search-input" class="field-input" placeholder="Ej: press banca, jalón, sentadilla..." autocomplete="off" />
+        </div>
+        <div class="form-field">
+          <label for="picker-muscle-select">Grupo muscular</label>
+          <select id="picker-muscle-select" class="field-input">
+            <option value="all">Todos</option>
+          </select>
+        </div>
+      </div>
+      <div class="picker-list" id="exercise-picker-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Exercise Technique & Personal Records -->
+  <div class="modal-backdrop" id="exercise-detail-modal" role="dialog" aria-modal="true" aria-labelledby="exercise-detail-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="exercise-detail-title">Técnica del ejercicio</h2>
+        <button type="button" class="icon-btn" id="exercise-detail-close-btn" aria-label="Cerrar detalle de ejercicio">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="exercise-detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Routine Builder (Unlimited Custom Routines) -->
+  <div class="modal-backdrop" id="routine-builder-modal" role="dialog" aria-modal="true" aria-labelledby="routine-builder-title" hidden>
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <h2 id="routine-builder-title">Crear rutina personalizada</h2>
+        <button type="button" class="icon-btn" id="routine-builder-close-btn" aria-label="Cerrar creador de rutina">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="routine-builder-form">
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="rb-name">Nombre de la rutina</label>
+            <input type="text" id="rb-name" class="field-input" placeholder="Ej: Torso A · Fuerza y Espalda" required />
+          </div>
+          <div class="form-field full">
+            <label for="rb-focus">Enfoque o nota (opcional)</label>
+            <input type="text" id="rb-focus" class="field-input" placeholder="Ej: Prioridad en pecho superior y espalda alta" />
+          </div>
+        </div>
+        <div class="panel-header" style="margin-top: 14px;">
+          <span class="field-micro-label" style="margin:0;">Ejercicios de la rutina</span>
+          <button type="button" class="btn-secondary" id="rb-add-ex-btn">+ Añadir ejercicio</button>
+        </div>
+        <div class="rb-exercises-list" id="rb-exercises-list"></div>
+        <div class="modal-actions" style="margin-top: 16px;">
+          <button type="button" class="btn-secondary" id="rb-cancel-btn">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar rutina</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Workout Finished Summary (PRs & Symmetry Rank-Ups) -->
+  <div class="modal-backdrop" id="workout-summary-modal" role="dialog" aria-modal="true" aria-labelledby="workout-summary-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="workout-summary-title">Sesión completada</h2>
+        <button type="button" class="icon-btn" id="workout-summary-close-btn" aria-label="Cerrar resumen">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="workout-summary-body"></div>
+      <div class="modal-actions" style="margin-top: 16px;">
+        <button type="button" class="btn-secondary" id="summary-open-symmetry-btn">Ver mi mapa muscular</button>
+        <button type="button" class="btn-primary" id="summary-done-btn">Listo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Actionable Material 3 Snackbar -->
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
     <span class="toast-msg" id="toast-msg"></span>
     <button type="button" class="toast-action" id="toast-action" hidden></button>
   </div>
 
-  <script type="module" src="./js/app.js?v=4.1"></script>
+  <script type="module" src="./js/app.js?v=5.0"></script>
 </body>
 </html>

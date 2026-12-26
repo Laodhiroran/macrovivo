@@ -28,6 +28,15 @@ import {
   saveGoals,
   loadTheme,
   saveTheme,
+  loadWorkouts,
+  loadActiveWorkout,
+  loadCustomRoutines,
+  loadCustomExercises,
+  loadMeasurements,
+  loadShoppingList,
+  saveShoppingList,
+  loadAthleteProfile,
+  saveAthleteProfile,
   exportBackupData,
   importBackupData
 } from './storage.js';
@@ -48,6 +57,14 @@ import {
   resolvePantryText,
   generateRecipesForPantry
 } from './recipes.js';
+import {
+  SHOPPING_CATEGORIES,
+  buildShoppingListFromMeals,
+  mergeShoppingItems,
+  toggleShoppingItem,
+  formatShoppingListText
+} from './shopping.js';
+import { createWorkoutController } from './workout-ui.js';
 import {
   APP_VERSION,
   evaluateOtaManifest,
@@ -89,6 +106,14 @@ const state = {
   goals: loadGoals(),
   theme: loadTheme(),
 
+  workouts: loadWorkouts(),
+  activeWorkout: loadActiveWorkout(),
+  customRoutines: loadCustomRoutines(),
+  customExercises: loadCustomExercises(),
+  measurements: loadMeasurements(),
+  shoppingList: loadShoppingList(),
+  athleteProfile: loadAthleteProfile(),
+
   recipeMode: 'remaining',
   recipeMealFilter: 'all',
   recipeDietFilter: 'all',
@@ -116,6 +141,8 @@ const state = {
   compareA: { food: FOODS_DB.find(f => f.id === 'pechuga-pollo-cocida') || FOODS_DB[0], grams: 150 },
   compareB: { food: FOODS_DB.find(f => f.id === 'salmon-cocido') || FOODS_DB[1], grams: 150 }
 };
+
+let workoutUi = null;
 
 const $ = id => document.getElementById(id);
 
@@ -308,6 +335,8 @@ function switchView(viewName) {
   if (viewName === 'explore') renderCatalog();
   if (viewName === 'compare') renderCompare();
   if (viewName === 'custom') renderCustomFoods();
+  if (viewName === 'workout') workoutUi?.renderWorkoutView();
+  if (viewName === 'symmetry') workoutUi?.renderSymmetryView();
   if (viewName === 'goals') {
     syncGoalsForm();
     renderMacroSplitPresets();
@@ -1014,6 +1043,7 @@ function renderDayWorkspace() {
   const totals = getDayTotals(state.dateKey);
   renderHeroEnergy(totals);
   renderMealCards();
+  workoutUi?.renderDiaryTrainingCard();
   renderWaterWidget();
   renderSevenDayTrend();
   renderBalanceAndCoach(totals);
@@ -1501,6 +1531,49 @@ function syncGoalsForm() {
   $('goal-c-input').value = state.goals.c;
   $('goal-f-input').value = state.goals.f;
   $('goal-water-input').value = state.goals.waterMl || 2000;
+  if ($('tdee-sex')) $('tdee-sex').value = state.athleteProfile.sex || 'male';
+  if ($('tdee-weight')) $('tdee-weight').value = state.athleteProfile.bodyweightKg || 72;
+}
+
+function renderShoppingListCard() {
+  const card = $('shopping-list-card');
+  const groupsEl = $('shopping-groups');
+  const badgeEl = $('shopping-count-badge');
+  if (!card || !groupsEl || !badgeEl) return;
+
+  const list = state.shoppingList || [];
+  if (list.length === 0) {
+    card.hidden = true;
+    return;
+  }
+
+  card.hidden = false;
+  const pending = list.filter(i => !i.checked).length;
+  badgeEl.textContent = `${pending} pendientes de ${list.length}`;
+
+  groupsEl.innerHTML = SHOPPING_CATEGORIES.map(cat => {
+    const items = list.filter(i => i.category === cat.id);
+    if (items.length === 0) return '';
+    return `
+      <div class="shopping-group">
+        <div class="shopping-group-title">${escapeHtml(cat.label)}</div>
+        <div class="shopping-items-grid">
+          ${items.map(it => {
+            const qty = it.grams >= 1000
+              ? `${(it.grams / 1000).toFixed(2).replace(/\.00$/, '')} ${it.liquid ? 'L' : 'kg'}`
+              : `${it.grams} ${it.liquid ? 'ml' : 'g'}`;
+            return `
+              <button type="button" class="shopping-item-row${it.checked ? ' checked' : ''}" data-shop-toggle="${escapeHtml(it.id)}" aria-pressed="${it.checked ? 'true' : 'false'}">
+                <span class="shop-check-box" aria-hidden="true">${it.checked ? SVG_CHECK : ''}</span>
+                <span class="shop-item-name">${escapeHtml(it.name)}</span>
+                <span class="shop-item-qty tabular">${qty}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }).filter(Boolean).join('');
 }
 
 // Pantry-driven recipes view
@@ -1636,6 +1709,7 @@ function renderPantrySelector() {
 }
 
 function renderRecipesView() {
+  renderShoppingListCard();
   const target = computeRecipeTarget();
 
   $('recipe-target-eyebrow').textContent = target.eyebrow;
@@ -1724,7 +1798,10 @@ function renderRecipesView() {
               <span>Fibra ${fmtGrams(plan.totals.fiber)}g</span>
             </div>
           </div>
-          <button type="button" class="btn-primary" id="log-full-plan-btn">+ Registrar plan completo</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-secondary" id="add-plan-shopping-btn">Lista de compras</button>
+            <button type="button" class="btn-primary" id="log-full-plan-btn">+ Registrar plan completo</button>
+          </div>
         </div>
 
         <div class="plan-meals-grid">
@@ -1849,7 +1926,10 @@ function renderRecipesView() {
                 <option value="snack"${rec.mealType === 'snack' ? ' selected' : ''}>Snacks</option>
               </select>
             </label>
-            <button type="button" class="btn-primary" style="padding:9px 15px; font-size:0.85rem;" data-log-recipe="${idx}">+ Agregar a mi Diario</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary btn-compact" data-recipe-shopping="${idx}" title="Añadir ingredientes a tu lista de compras">+ Compras</button>
+              <button type="button" class="btn-primary" style="padding:9px 14px; font-size:0.85rem;" data-log-recipe="${idx}">+ Diario</button>
+            </div>
           </div>
         </div>
       </article>
@@ -1888,6 +1968,47 @@ function togglePantryItem(foodId) {
 function bindRecipesEvents() {
   $('coach-recipes-btn')?.addEventListener('click', () => switchView('recipes'));
   $('explore-custom-shortcut')?.addEventListener('click', () => switchView('custom'));
+
+  $('shopping-groups')?.addEventListener('click', e => {
+    const row = e.target.closest('[data-shop-toggle]');
+    if (!row) return;
+    state.shoppingList = toggleShoppingItem(state.shoppingList, row.dataset.shopToggle);
+    saveShoppingList(state.shoppingList);
+    triggerHaptic(10);
+    renderShoppingListCard();
+  });
+
+  $('shopping-copy-btn')?.addEventListener('click', async () => {
+    const text = formatShoppingListText(state.shoppingList);
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Lista de compras copiada para WhatsApp');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast('Lista de compras copiada');
+    }
+  });
+
+  $('shopping-clear-btn')?.addEventListener('click', () => {
+    if (!state.shoppingList.length) return;
+    const prev = [...state.shoppingList];
+    state.shoppingList = [];
+    saveShoppingList(state.shoppingList);
+    renderShoppingListCard();
+    showToast('Lista de compras vaciada', {
+      actionLabel: 'Deshacer',
+      onAction: () => {
+        state.shoppingList = prev;
+        saveShoppingList(state.shoppingList);
+        renderShoppingListCard();
+      }
+    });
+  });
 
   $('recipe-target-banner').addEventListener('click', e => {
     const btn = e.target.closest('[data-recipe-mode]');
@@ -1998,9 +2119,18 @@ function bindRecipesEvents() {
   });
 
   $('recipe-plan-container').addEventListener('click', e => {
-    if (e.target.id !== 'log-full-plan-btn') return;
     const plan = $('recipe-plan-container')._plan;
     if (!plan) return;
+    if (e.target.id === 'add-plan-shopping-btn') {
+      const incoming = buildShoppingListFromMeals(plan.meals);
+      state.shoppingList = mergeShoppingItems(state.shoppingList, incoming);
+      saveShoppingList(state.shoppingList);
+      renderShoppingListCard();
+      $('shopping-list-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`Lista de compras actualizada (${incoming.length} productos del plan)`);
+      return;
+    }
+    if (e.target.id !== 'log-full-plan-btn') return;
     let totalItems = 0;
     for (const mealRec of plan.meals) {
       for (const it of mealRec.items) {
@@ -2026,6 +2156,18 @@ function bindRecipesEvents() {
       renderRecipesView();
       return;
     }
+    const shopBtn = e.target.closest('[data-recipe-shopping]');
+    if (shopBtn) {
+      const idx = Number(shopBtn.dataset.recipeShopping);
+      const rec = $('recipes-results-grid')._recipes?.[idx];
+      if (!rec) return;
+      const incoming = buildShoppingListFromMeals([rec]);
+      state.shoppingList = mergeShoppingItems(state.shoppingList, incoming);
+      saveShoppingList(state.shoppingList);
+      renderShoppingListCard();
+      showToast(`Ingredientes añadidos a tu lista de compras: ${rec.title}`);
+      return;
+    }
     const btn = e.target.closest('[data-log-recipe]');
     if (!btn) return;
     const idx = Number(btn.dataset.logRecipe);
@@ -2044,6 +2186,17 @@ function bindRecipesEvents() {
 }
 
 function init() {
+  workoutUi = createWorkoutController({
+    $,
+    state,
+    escapeHtml,
+    showToast,
+    hideToast,
+    triggerHaptic,
+    switchView,
+    onAthleteProfileUpdated: syncGoalsForm
+  });
+
   applyTheme(state.theme);
   applySidebarCollapsed(state.sidebarCollapsed);
   setTargetMeal(state.targetMeal);
@@ -2079,9 +2232,13 @@ function init() {
     closeMobileDrawer(true);
   });
 
-  // Global Escape handler for modal, mobile drawer, and dropdowns
+  // Global Escape handler for modals, mobile drawer, and dropdowns
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (workoutUi?.closeOpenModalIfAny()) {
+      e.preventDefault();
+      return;
+    }
     if (!$('batch-modal').hidden) {
       e.preventDefault();
       closeBatchModal(true);
@@ -2490,9 +2647,17 @@ function init() {
       state.pantry = loadPantry();
       state.customFoods = loadCustomFoods();
       state.goals = loadGoals();
+      state.workouts = loadWorkouts();
+      state.customRoutines = loadCustomRoutines();
+      state.customExercises = loadCustomExercises();
+      state.measurements = loadMeasurements();
+      state.shoppingList = loadShoppingList();
+      state.athleteProfile = loadAthleteProfile();
       renderCustomFoods();
       renderDayWorkspace();
-      showToast('Respaldo importado con éxito');
+      workoutUi?.renderWorkoutView();
+      workoutUi?.renderSymmetryView();
+      showToast('Respaldo completo importado con éxito');
     } catch {
       showToast('No se pudo leer ese archivo JSON');
     }
@@ -2535,16 +2700,24 @@ function init() {
 
   $('tdee-calc-form').addEventListener('submit', e => {
     e.preventDefault();
+    const sexVal = $('tdee-sex').value;
+    const weightVal = Math.max(35, Math.min(220, Number($('tdee-weight').value) || 72));
     const rec = calculateRecommendedGoals({
-      sex: $('tdee-sex').value,
+      sex: sexVal,
       age: $('tdee-age').value,
-      weightKg: $('tdee-weight').value,
+      weightKg: weightVal,
       heightCm: $('tdee-height').value,
       activity: $('tdee-activity').value,
       goal: $('tdee-goal').value
     });
     state.goals = { ...state.goals, ...rec };
     saveGoals(state.goals);
+    state.athleteProfile = {
+      ...state.athleteProfile,
+      sex: sexVal === 'female' ? 'female' : 'male',
+      bodyweightKg: weightVal
+    };
+    saveAthleteProfile(state.athleteProfile);
     syncGoalsForm();
     renderMacroSplitPresets();
     renderDayWorkspace();
@@ -2563,6 +2736,7 @@ function init() {
   syncOnlineStatus();
 
   bindRecipesEvents();
+  workoutUi.bindEvents();
   renderDayWorkspace();
   syncGoalsForm();
   initCapacitorNative();
@@ -2585,6 +2759,9 @@ function initCapacitorNative() {
 
   let lastBackTs = 0;
   capApp.addListener('backButton', () => {
+    if (workoutUi?.closeOpenModalIfAny()) {
+      return;
+    }
     if (!$('batch-modal').hidden) {
       closeBatchModal(false);
       return;

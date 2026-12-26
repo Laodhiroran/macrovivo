@@ -1,10 +1,10 @@
 {
-  "version": "4.1.0",
+  "version": "5.0.0",
   "minNativeVersionCode": 410,
   "bundleUrl": "https://laodhiroran.github.io/macrovivo/ota/bundle.zip",
-  "apkUrl": "https://laodhiroran.github.io/macrovivo/download/MacroVivo-v4.1.apk",
-  "sha256": "5401eee07d11b99436d865dff3b9ad2d7452e1df072a82b38f1ebb197cf45964",
-  "size": 398630,
-  "releasedAt": "2026-12-25T17:20:13.306Z",
-  "notes": "Actualizaciones automáticas OTA verificadas por SHA-256 e integración de skills ECC e Impeccable."
+  "apkUrl": "https://laodhiroran.github.io/macrovivo/download/MacroVivo-v5.0.apk",
+  "sha256": "dc3150f8486e40b49c72d2b51abfde1055154487b0e822ac53c87d1f40a82532",
+  "size": 456750,
+  "releasedAt": "2026-12-26T13:08:17.363Z",
+  "notes": "MacroVivo v5.0: Suite de entrenamiento Symmetry con mapa muscular interactivo, 9 rangos de fuerza, 127 ejercicios, calculadora de discos, cronómetro de descanso, medidas corporales y lista de compras inteligente estilo Fitia."
 }
