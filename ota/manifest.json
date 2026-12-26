@@ -1,10 +1,10 @@
 {
-  "version": "5.0.1",
+  "version": "5.1.0",
   "minNativeVersionCode": 410,
   "bundleUrl": "https://laodhiroran.github.io/macrovivo/ota/bundle.zip",
-  "apkUrl": "https://laodhiroran.github.io/macrovivo/download/MacroVivo-v5.0.1.apk",
-  "sha256": "208feca40c91726513b2be109ae199481d65261afa375944277c215b35c572e9",
-  "size": 459344,
-  "releasedAt": "2026-12-26T14:07:19.080Z",
-  "notes": "MacroVivo v5.0.1: Corrección de glitches visuales (apilamiento de modales, textos largos en tarjetas y notificaciones, barra de descanso móvil, límites de discos y entradas extremas) y optimización de rendimiento (búsqueda O(1), memoización de Simetría, parches quirúrgicos del DOM sin parpadeo ni pérdida de foco)."
+  "apkUrl": "https://laodhiroran.github.io/macrovivo/download/MacroVivo-v5.1.0.apk",
+  "sha256": "eb95603abfd3c01b444ac6fe4cddbea2862708c46dea0e1cdf8d927ee385cf0d",
+  "size": 467910,
+  "releasedAt": "2026-12-26T15:30:13.623Z",
+  "notes": "MacroVivo v5.1.0: Corrige el bug visual del menú de opciones en Android (tema nativo + nuevo selector bottom-sheet con guía RPE) y rediseña el creador de rutinas con selección múltiple, chips musculares, controles táctiles de series/reps, descanso configurable, reordenamiento y edición de rutinas."
 }

@@ -65,6 +65,7 @@ import {
   formatShoppingListText
 } from './shopping.js';
 import { createWorkoutController } from './workout-ui.js';
+import { initNativeSelectSheets } from './select-sheet.js';
 import {
   APP_VERSION,
   evaluateOtaManifest,
@@ -143,6 +144,7 @@ const state = {
 };
 
 let workoutUi = null;
+let selectSheetCtrl = null;
 
 const $ = id => document.getElementById(id);
 
@@ -2208,6 +2210,7 @@ function bindRecipesEvents() {
 }
 
 function init() {
+  selectSheetCtrl = initNativeSelectSheets({ syncOverlayScrollLock, hideToast });
   workoutUi = createWorkoutController({
     $,
     state,
@@ -2259,6 +2262,10 @@ function init() {
   // Global Escape handler for modals, mobile drawer, and dropdowns
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (selectSheetCtrl?.closeIfOpen()) {
+      e.preventDefault();
+      return;
+    }
     if (workoutUi?.closeOpenModalIfAny()) {
       e.preventDefault();
       return;
@@ -2785,6 +2792,9 @@ function initCapacitorNative() {
 
   let lastBackTs = 0;
   capApp.addListener('backButton', () => {
+    if (selectSheetCtrl?.closeIfOpen()) {
+      return;
+    }
     if (workoutUi?.closeOpenModalIfAny()) {
       return;
     }

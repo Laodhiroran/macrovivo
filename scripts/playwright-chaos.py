@@ -250,10 +250,26 @@ def run_chaos():
         if not z_check["pickerIsOnTop"]:
             all_findings.append(f"MODAL_ZINDEX_BUG: ExercisePicker is hidden BEHIND RoutineBuilder! {z_check}")
         page.screenshot(path=str(OUT_DIR / "fixed_modal_stack.png"))
-        # Actually pick an exercise inside RoutineBuilder to confirm end-to-end flow!
-        page.locator("#exercise-picker-list [data-pick-exercise]").first.click()
+        # Multi-select 2 exercises inside RoutineBuilder + test muscle chip filter + Done button!
+        page.locator("#exercise-picker-list [data-pick-exercise]").nth(0).click()
+        page.locator("#exercise-picker-list [data-pick-exercise]").nth(1).click()
         page.wait_for_timeout(120)
-        assert page.locator("#rb-exercises-list .rb-ex-row").count() == 1, "Picked exercise not added to RoutineBuilder!"
+        assert page.locator("#rb-exercises-list .rb-ex-row").count() == 2, "Multi-selected exercises not added to RoutineBuilder!"
+        page.click('#picker-muscle-chips [data-picker-muscle="espalda"]')
+        page.wait_for_timeout(100)
+        page.locator("#exercise-picker-list [data-pick-exercise]").first.click()
+        page.wait_for_timeout(100)
+        assert page.locator("#rb-exercises-list .rb-ex-row").count() == 3, "Filtered third exercise not added!"
+        page.click("#picker-done-btn")
+        page.wait_for_timeout(120)
+        # Test steppers, rest cycle, and reorder inside RoutineBuilder
+        page.locator('[data-rb-step="sets"][data-rb-delta="1"]').first.click()
+        page.locator('[data-rb-rest]').first.click()
+        page.locator('[data-rb-move="down"]').first.click()
+        page.wait_for_timeout(100)
+        issues, _ = inspect_glitches(page, "routine-builder-filled")
+        if issues:
+            all_findings.extend([f"routine-builder-filled: {x}" for x in issues])
         page.keyboard.press("Escape")
         page.wait_for_timeout(120)
 

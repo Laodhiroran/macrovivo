@@ -12,7 +12,7 @@ const bundlePath = path.join(otaDir, 'bundle.zip');
 const manifestPath = path.join(otaDir, 'manifest.json');
 
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const version = pkg.version || '5.0.1';
+const version = pkg.version || '5.1.0';
 const minNativeVersionCode = 410;
 
 // 1. Rebuild clean www/ runtime assets
@@ -55,7 +55,7 @@ const manifest = {
   sha256,
   size: zipBytes.length,
   releasedAt: new Date().toISOString(),
-  notes: 'MacroVivo v5.0.1: Corrección de glitches visuales (apilamiento de modales, textos largos en tarjetas y notificaciones, barra de descanso móvil, límites de discos y entradas extremas) y optimización de rendimiento (búsqueda O(1), memoización de Simetría, parches quirúrgicos del DOM sin parpadeo ni pérdida de foco).'
+  notes: 'MacroVivo v5.1.0: Corrige el bug visual del menú de opciones en Android (tema nativo + nuevo selector bottom-sheet con guía RPE) y rediseña el creador de rutinas con selección múltiple, chips musculares, controles táctiles de series/reps, descanso configurable, reordenamiento y edición de rutinas.'
 };
 
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');

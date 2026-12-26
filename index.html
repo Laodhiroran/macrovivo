@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./fonts/fonts.css?v=5.0.1" />
-  <link rel="stylesheet" href="./index.css?v=5.0.1" />
+  <link rel="stylesheet" href="./fonts/fonts.css?v=5.1.0" />
+  <link rel="stylesheet" href="./index.css?v=5.1.0" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
@@ -719,7 +719,7 @@
               <div class="panel-card native-only" id="ota-update-card">
                 <div class="panel-header">
                   <h3 class="panel-title">Actualizaciones automáticas</h3>
-                  <span class="panel-count tabular" id="ota-version-badge">v5.0.1</span>
+                  <span class="panel-count tabular" id="ota-version-badge">v5.1.0</span>
                 </div>
                 <p id="ota-status-text" style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
                   Las mejoras de diseño, alimentos, recetas y ejercicios se descargan automáticamente sin volver a instalar el APK.
@@ -1039,7 +1039,7 @@
         <footer class="site-footer">
           <span>
             MacroVivo · Nutrición, Fuerza y Simetría
-            <span class="web-only"> · <a href="./download/MacroVivo-v5.0.1.apk" download="MacroVivo-v5.0.1.apk">Descargar app Android (.apk)</a></span>
+            <span class="web-only"> · <a href="./download/MacroVivo-v5.1.0.apk" download="MacroVivo-v5.1.0.apk">Descargar app Android (.apk)</a></span>
           </span>
           <span>
             Datos nutricionales referenciales de <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> y
@@ -1192,60 +1192,82 @@
   </div>
 
   <!-- Modal: Routine Builder (Unlimited Custom Routines) -->
-  <div class="modal-backdrop" id="routine-builder-modal" role="dialog" aria-modal="true" aria-labelledby="routine-builder-title" hidden>
-    <div class="modal-card modal-card-lg">
-      <div class="modal-head">
-        <h2 id="routine-builder-title">Crear rutina personalizada</h2>
+  <div class="modal-backdrop modal-backdrop-sheet-mobile" id="routine-builder-modal" role="dialog" aria-modal="true" aria-labelledby="routine-builder-title" hidden>
+    <div class="modal-card modal-card-lg modal-card-sheet">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="modal-head sheet-head">
+        <div class="sheet-head-copy">
+          <h2 id="routine-builder-title">Crear rutina personalizada</h2>
+          <p class="sheet-subtitle" id="routine-builder-subtitle">Elige tus ejercicios, ajusta series, reps y descanso.</p>
+        </div>
         <button type="button" class="icon-btn" id="routine-builder-close-btn" aria-label="Cerrar creador de rutina">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <form id="routine-builder-form">
-        <div class="form-grid">
-          <div class="form-field full">
-            <label for="rb-name">Nombre de la rutina</label>
-            <input type="text" id="rb-name" class="field-input" maxlength="80" placeholder="Ej: Torso A · Fuerza y Espalda" required />
+      <form id="routine-builder-form" class="sheet-form">
+        <div class="sheet-body">
+          <div class="rb-identity-grid">
+            <div class="form-field">
+              <label for="rb-name">Nombre de la rutina</label>
+              <input type="text" id="rb-name" class="field-input" maxlength="80" placeholder="Ej: Torso A · Fuerza y Espalda" required />
+            </div>
+            <div class="form-field">
+              <label for="rb-focus">Enfoque o nota (opcional)</label>
+              <input type="text" id="rb-focus" class="field-input" maxlength="140" placeholder="Ej: Pecho superior y espalda alta" />
+            </div>
           </div>
-          <div class="form-field full">
-            <label for="rb-focus">Enfoque o nota (opcional)</label>
-            <input type="text" id="rb-focus" class="field-input" maxlength="140" placeholder="Ej: Prioridad en pecho superior y espalda alta" />
+
+          <div class="rb-summary-strip" id="rb-summary-strip" hidden></div>
+
+          <div class="rb-section-head">
+            <div class="rb-section-title-group">
+              <span class="rb-section-title">Ejercicios</span>
+              <span class="panel-count tabular" id="rb-ex-count">0</span>
+            </div>
+            <button type="button" class="btn-secondary btn-compact" id="rb-add-ex-btn">+ Añadir ejercicio</button>
           </div>
+
+          <div class="rb-exercises-list" id="rb-exercises-list"></div>
         </div>
-        <div class="panel-header" style="margin-top: 14px;">
-          <span class="field-micro-label" style="margin:0;">Ejercicios de la rutina</span>
-          <button type="button" class="btn-secondary" id="rb-add-ex-btn">+ Añadir ejercicio</button>
-        </div>
-        <div class="rb-exercises-list" id="rb-exercises-list"></div>
-        <div class="modal-actions" style="margin-top: 16px;">
+
+        <div class="modal-actions sheet-foot">
           <button type="button" class="btn-secondary" id="rb-cancel-btn">Cancelar</button>
-          <button type="submit" class="btn-primary">Guardar rutina</button>
+          <button type="submit" class="btn-primary" id="rb-submit-btn">Guardar rutina</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal: Exercise Picker (Always stacked above Routine Builder) -->
-  <div class="modal-backdrop modal-backdrop-top" id="exercise-picker-modal" role="dialog" aria-modal="true" aria-labelledby="exercise-picker-title" hidden>
-    <div class="modal-card modal-card-lg">
-      <div class="modal-head">
-        <h2 id="exercise-picker-title">Añadir ejercicio</h2>
+  <!-- Modal: Exercise Picker (Always stacked above Routine Builder, supports multi-select) -->
+  <div class="modal-backdrop modal-backdrop-top modal-backdrop-sheet-mobile" id="exercise-picker-modal" role="dialog" aria-modal="true" aria-labelledby="exercise-picker-title" hidden>
+    <div class="modal-card modal-card-lg modal-card-sheet">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="modal-head sheet-head">
+        <div class="sheet-head-copy">
+          <h2 id="exercise-picker-title">Añadir ejercicios</h2>
+          <p class="sheet-subtitle" id="exercise-picker-subtitle">Toca uno o varios ejercicios para sumarlos a tu rutina.</p>
+        </div>
         <button type="button" class="icon-btn" id="exercise-picker-close-btn" aria-label="Cerrar selector de ejercicios">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <div class="picker-filters-row">
-        <div class="form-field">
-          <label for="picker-search-input">Buscar ejercicio</label>
-          <input type="text" id="picker-search-input" class="field-input" maxlength="80" placeholder="Ej: press banca, jalón, sentadilla..." autocomplete="off" />
+      <div class="picker-sticky-controls">
+        <div class="picker-search-wrap">
+          <svg class="picker-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="picker-search-input" class="field-input picker-search-input" maxlength="80" placeholder="Buscar press banca, jalón, sentadilla..." autocomplete="off" aria-label="Buscar ejercicio" />
+          <button type="button" class="picker-clear-btn" id="picker-search-clear-btn" aria-label="Limpiar búsqueda" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>
-        <div class="form-field">
-          <label for="picker-muscle-select">Grupo muscular</label>
-          <select id="picker-muscle-select" class="field-input">
-            <option value="all">Todos</option>
-          </select>
-        </div>
+        <div class="picker-muscle-chips" id="picker-muscle-chips" role="tablist" aria-label="Filtrar por grupo muscular"></div>
       </div>
-      <div class="picker-list" id="exercise-picker-list"></div>
+      <div class="sheet-body picker-sheet-body">
+        <div class="picker-list" id="exercise-picker-list"></div>
+      </div>
+      <div class="modal-actions sheet-foot picker-sheet-foot" id="picker-sheet-foot" hidden>
+        <span class="picker-selected-count tabular" id="picker-selected-count">0 seleccionados</span>
+        <button type="button" class="btn-primary" id="picker-done-btn">Listo</button>
+      </div>
     </div>
   </div>
 
@@ -1272,6 +1294,6 @@
     <button type="button" class="toast-action" id="toast-action" hidden></button>
   </div>
 
-  <script type="module" src="./js/app.js?v=5.0.1"></script>
+  <script type="module" src="./js/app.js?v=5.1.0"></script>
 </body>
 </html>

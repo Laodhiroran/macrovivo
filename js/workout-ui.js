@@ -42,6 +42,12 @@ const SVG_CLOSE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" s
 const SVG_INFO = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
 const SVG_DISC = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>';
 const SVG_PLUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const SVG_MINUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+const SVG_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>';
+const SVG_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const SVG_EDIT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const SVG_DUMBBELL = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>';
+const REST_PRESETS = [45, 60, 90, 120, 150, 180];
 
 const SET_TYPES = [
   { id: 'normal', short: 'N', title: 'Serie normal' },
@@ -90,6 +96,7 @@ export function createWorkoutController(ctx) {
     pickerMode: 'workout', // 'workout' | 'routine'
     pickerQuery: '',
     pickerMuscle: 'all',
+    editingRoutineId: null,
     routineDraftExercises: [],
     restTimer: {
       active: false,
@@ -577,7 +584,12 @@ export function createWorkoutController(ctx) {
           <article class="routine-card">
             <div class="routine-card-head">
               <span class="routine-tag">${escapeHtml(r.tag || 'Rutina')}</span>
-              ${r.custom ? `<button type="button" class="icon-btn icon-btn-sm" data-delete-routine="${escapeHtml(r.id)}" aria-label="Eliminar rutina ${escapeHtml(r.name)}">${SVG_CLOSE}</button>` : ''}
+              ${r.custom ? `
+                <div class="routine-card-actions">
+                  <button type="button" class="icon-btn icon-btn-sm" data-edit-routine="${escapeHtml(r.id)}" aria-label="Editar rutina ${escapeHtml(r.name)}">${SVG_EDIT}</button>
+                  <button type="button" class="icon-btn icon-btn-sm" data-delete-routine="${escapeHtml(r.id)}" aria-label="Eliminar rutina ${escapeHtml(r.name)}">${SVG_CLOSE}</button>
+                </div>
+              ` : ''}
             </div>
             <h4 class="routine-name">${escapeHtml(r.name)}</h4>
             <p class="routine-focus">${escapeHtml(r.focus || '')}</p>
@@ -1022,8 +1034,6 @@ export function createWorkoutController(ctx) {
     if (libM && libM.options.length <= 1) libM.innerHTML = mOpts;
     const libE = $('ex-lib-equip');
     if (libE && libE.options.length <= 1) libE.innerHTML = eOpts;
-    const pickM = $('picker-muscle-select');
-    if (pickM && pickM.options.length <= 1) pickM.innerHTML = mOpts;
 
     const cePrimary = $('ce-primary');
     if (cePrimary && cePrimary.options.length === 0) {
@@ -1273,23 +1283,60 @@ export function createWorkoutController(ctx) {
     `;
   }
 
+  function renderPickerMuscleChips() {
+    const rail = $('picker-muscle-chips');
+    if (!rail) return;
+    const chips = [{ id: 'all', label: 'Todos' }, ...MUSCLE_GROUPS.map(m => ({ id: m.id, label: m.shortName }))];
+    rail.innerHTML = chips.map(ch => {
+      const active = ui.pickerMuscle === ch.id;
+      return `<button type="button" class="picker-muscle-chip${active ? ' is-active' : ''}" role="tab" aria-selected="${active ? 'true' : 'false'}" data-picker-muscle="${escapeHtml(ch.id)}">${escapeHtml(ch.label)}</button>`;
+    }).join('');
+  }
+
+  function updatePickerSelectionSummary() {
+    const foot = $('picker-sheet-foot');
+    const countEl = $('picker-selected-count');
+    const doneBtn = $('picker-done-btn');
+    const isRoutine = ui.pickerMode === 'routine';
+    if (foot) foot.hidden = !isRoutine;
+    if (!isRoutine) return;
+    const n = ui.routineDraftExercises.length;
+    if (countEl) {
+      countEl.textContent = n === 0
+        ? 'Ningún ejercicio seleccionado'
+        : `${n} ${n === 1 ? 'ejercicio en tu rutina' : 'ejercicios en tu rutina'}`;
+    }
+    if (doneBtn) {
+      doneBtn.textContent = n > 0 ? `Listo (${n})` : 'Listo';
+    }
+  }
+
   function openExercisePickerModal(mode = 'workout') {
     prepareForModalOpen();
-    populateExerciseFilterSelects();
     ui.pickerMode = mode;
     ui.pickerQuery = '';
     ui.pickerMuscle = 'all';
     const searchEl = $('picker-search-input');
-    const muscEl = $('picker-muscle-select');
+    const clearBtn = $('picker-search-clear-btn');
     if (searchEl) searchEl.value = '';
-    if (muscEl) muscEl.value = 'all';
+    if (clearBtn) clearBtn.hidden = true;
     $('exercise-picker-title').textContent = mode === 'routine'
-      ? 'Añadir ejercicio a la rutina'
-      : 'Añadir ejercicio al entrenamiento';
+      ? 'Elegir ejercicios'
+      : 'Añadir al entrenamiento';
+    const subEl = $('exercise-picker-subtitle');
+    if (subEl) {
+      subEl.textContent = mode === 'routine'
+        ? 'Toca uno o varios ejercicios para sumarlos a tu rutina.'
+        : 'Toca un ejercicio para agregarlo directo a tu sesión activa.';
+    }
+    renderPickerMuscleChips();
+    updatePickerSelectionSummary();
     $('exercise-picker-modal').hidden = false;
     syncOverlayScrollLock?.();
     renderExercisePickerList();
-    searchEl?.focus();
+    if (window.matchMedia?.('(pointer: fine)').matches) {
+      searchEl?.focus();
+    }
   }
 
   function closeExercisePickerModal() {
@@ -1303,22 +1350,29 @@ export function createWorkoutController(ctx) {
     if (!list) return;
     const matches = searchExercises(ui.pickerQuery, state.customExercises, {
       muscle: ui.pickerMuscle
-    }).slice(0, 60);
+    }).slice(0, 75);
 
     if (matches.length === 0) {
       list.innerHTML = `<div class="empty-inline-state">Sin coincidencias. Prueba otro término o crea un ejercicio propio en la vista Simetría.</div>`;
       return;
     }
 
-    list.innerHTML = matches.map(ex => `
-      <button type="button" class="picker-item-row" data-pick-exercise="${escapeHtml(ex.id)}">
-        <div style="min-width:0;">
-          <div class="picker-item-name">${escapeHtml(ex.name)}</div>
-          <div class="picker-item-meta">${escapeHtml(MUSCLE_MAP[ex.primary]?.shortName || ex.primary)} · ${escapeHtml(EQUIP_MAP[ex.equipment] || ex.equipment)}</div>
-        </div>
-        <span class="picker-add-tag">Añadir</span>
-      </button>
-    `).join('');
+    const pickedSet = ui.pickerMode === 'routine'
+      ? new Set(ui.routineDraftExercises.map(it => it.exerciseId))
+      : null;
+
+    list.innerHTML = matches.map(ex => {
+      const picked = pickedSet ? pickedSet.has(ex.id) : false;
+      return `
+        <button type="button" class="picker-item-row${picked ? ' is-picked' : ''}" data-pick-exercise="${escapeHtml(ex.id)}" aria-pressed="${picked ? 'true' : 'false'}">
+          <div style="min-width:0;">
+            <div class="picker-item-name">${escapeHtml(ex.name)}</div>
+            <div class="picker-item-meta">${escapeHtml(MUSCLE_MAP[ex.primary]?.shortName || ex.primary)} · ${escapeHtml(EQUIP_MAP[ex.equipment] || ex.equipment)}</div>
+          </div>
+          <span class="picker-add-tag${picked ? ' is-picked' : ''}">${picked ? `${SVG_CHECK}<span>Añadido</span>` : 'Añadir'}</span>
+        </button>
+      `;
+    }).join('');
   }
 
   function openExerciseDetailModal(exerciseId) {
@@ -1375,42 +1429,146 @@ export function createWorkoutController(ctx) {
     syncOverlayScrollLock?.();
   }
 
-  function openRoutineBuilderModal() {
+  function openRoutineBuilderModal(existingRoutine = null) {
     prepareForModalOpen();
-    ui.routineDraftExercises = [];
-    $('rb-name').value = '';
-    $('rb-focus').value = '';
+    const isEdit = Boolean(existingRoutine && existingRoutine.id);
+    ui.editingRoutineId = isEdit ? existingRoutine.id : null;
+    ui.routineDraftExercises = isEdit
+      ? (existingRoutine.exercises || []).map(x => ({
+          exerciseId: x.exerciseId,
+          sets: Math.max(1, Math.min(10, Math.round(Number(x.sets) || 3))),
+          reps: Math.max(1, Math.min(50, Math.round(Number(x.reps) || 10))),
+          restSec: Math.max(30, Math.min(300, Math.round(Number(x.restSec) || 90)))
+        }))
+      : [];
+    $('rb-name').value = isEdit ? (existingRoutine.name || '') : '';
+    $('rb-focus').value = isEdit && existingRoutine.focus !== 'Rutina personalizada' ? (existingRoutine.focus || '') : '';
+    const titleEl = $('routine-builder-title');
+    if (titleEl) titleEl.textContent = isEdit ? 'Editar rutina' : 'Crear rutina personalizada';
+    const submitBtn = $('rb-submit-btn');
+    if (submitBtn) submitBtn.textContent = isEdit ? 'Guardar cambios' : 'Guardar rutina';
     renderRoutineDraftExercises();
     $('routine-builder-modal').hidden = false;
     syncOverlayScrollLock?.();
-    $('rb-name').focus();
+    if (!isEdit && window.matchMedia?.('(pointer: fine)').matches) {
+      $('rb-name').focus();
+    }
   }
 
   function closeRoutineBuilderModal() {
     const modal = $('routine-builder-modal');
     if (modal) modal.hidden = true;
+    ui.editingRoutineId = null;
     syncOverlayScrollLock?.();
+  }
+
+  function updateRoutineSummaryDom() {
+    const countBadge = $('rb-ex-count');
+    const summaryEl = $('rb-summary-strip');
+    const items = ui.routineDraftExercises;
+    if (countBadge) countBadge.textContent = String(items.length);
+    if (!summaryEl) return;
+
+    if (items.length === 0) {
+      summaryEl.hidden = true;
+      summaryEl.innerHTML = '';
+      return;
+    }
+
+    const totalSets = items.reduce((s, it) => s + (Number(it.sets) || 0), 0);
+    const estMin = Math.max(
+      10,
+      Math.round(items.reduce((s, it) => s + (Number(it.sets) || 0) * ((Number(it.restSec) || 90) + 45) / 60, 0))
+    );
+    const muscles = [...new Set(
+      items
+        .map(it => findExerciseById(it.exerciseId, state.customExercises)?.primary)
+        .filter(Boolean)
+    )].slice(0, 4);
+
+    summaryEl.hidden = false;
+    summaryEl.innerHTML = `
+      <div class="rb-summary-metrics tabular">
+        <span><strong>${items.length}</strong> ${items.length === 1 ? 'ejercicio' : 'ejercicios'}</span>
+        <span class="rb-summary-dot" aria-hidden="true">·</span>
+        <span><strong>${totalSets}</strong> ${totalSets === 1 ? 'serie' : 'series'}</span>
+        <span class="rb-summary-dot" aria-hidden="true">·</span>
+        <span><strong>~${estMin} min</strong> est.</span>
+      </div>
+      ${muscles.length > 0 ? `
+        <div class="rb-summary-muscles">
+          ${muscles.map(mId => `<span class="muscle-mini-chip">${escapeHtml(MUSCLE_MAP[mId]?.shortName || mId)}</span>`).join('')}
+        </div>
+      ` : ''}
+    `;
   }
 
   function renderRoutineDraftExercises() {
     const el = $('rb-exercises-list');
     if (!el) return;
+    updateRoutineSummaryDom();
+
     if (ui.routineDraftExercises.length === 0) {
-      el.innerHTML = `<div class="empty-inline-state">Pulsa "+ Añadir ejercicio" para armar tu rutina personalizada.</div>`;
+      el.innerHTML = `
+        <div class="rb-empty-card">
+          <div class="rb-empty-icon">${SVG_DUMBBELL}</div>
+          <p class="rb-empty-title">Aún no añades ejercicios</p>
+          <p class="rb-empty-copy">Elige varios ejercicios de una sola vez y ajusta sus series, repeticiones y descanso.</p>
+          <button type="button" class="btn-primary btn-compact" data-rb-open-picker="1">
+            ${SVG_PLUS}
+            <span>Elegir ejercicios</span>
+          </button>
+        </div>
+      `;
       return;
     }
+
+    const lastIdx = ui.routineDraftExercises.length - 1;
     el.innerHTML = ui.routineDraftExercises.map((it, idx) => {
       const ex = findExerciseById(it.exerciseId, state.customExercises);
+      const muscleName = MUSCLE_MAP[ex?.primary]?.shortName || '';
+      const equipName = ex?.equipment ? (EQUIP_MAP[ex.equipment] || ex.equipment) : '';
+      const meta = [muscleName, equipName].filter(Boolean).join(' · ');
+      const restSec = it.restSec || 90;
+
       return `
-        <div class="rb-ex-row">
-          <div class="rb-ex-info">
-            <strong>${escapeHtml(ex ? ex.name : it.exerciseId)}</strong>
-            <span>${escapeHtml(MUSCLE_MAP[ex?.primary]?.shortName || '')}</span>
+        <div class="rb-ex-row" data-rb-row="${idx}">
+          <div class="rb-ex-top">
+            <span class="rb-ex-num tabular">${idx + 1}</span>
+            <div class="rb-ex-info">
+              <strong>${escapeHtml(ex ? ex.name : it.exerciseId)}</strong>
+              ${meta ? `<span>${escapeHtml(meta)}</span>` : ''}
+            </div>
+            <div class="rb-ex-order-actions">
+              <button type="button" class="icon-btn icon-btn-sm" data-rb-move="up" data-rb-idx="${idx}" aria-label="Subir ejercicio"${idx === 0 ? ' disabled' : ''}>${SVG_UP}</button>
+              <button type="button" class="icon-btn icon-btn-sm" data-rb-move="down" data-rb-idx="${idx}" aria-label="Bajar ejercicio"${idx === lastIdx ? ' disabled' : ''}>${SVG_DOWN}</button>
+              <button type="button" class="icon-btn icon-btn-sm" data-rb-del="${idx}" aria-label="Quitar ejercicio">${SVG_CLOSE}</button>
+            </div>
           </div>
-          <div class="rb-ex-inputs tabular">
-            <label>Series <input type="number" min="1" max="10" value="${it.sets}" data-rb-field="sets" data-rb-idx="${idx}" class="rb-mini-input" /></label>
-            <label>Reps <input type="number" min="1" max="50" value="${it.reps}" data-rb-field="reps" data-rb-idx="${idx}" class="rb-mini-input" /></label>
-            <button type="button" class="icon-btn icon-btn-sm" data-rb-del="${idx}" aria-label="Quitar ejercicio">${SVG_CLOSE}</button>
+
+          <div class="rb-ex-controls tabular">
+            <div class="rb-stepper-group">
+              <span class="rb-control-label">Series</span>
+              <div class="rb-stepper">
+                <button type="button" class="rb-step-btn" data-rb-step="sets" data-rb-delta="-1" data-rb-idx="${idx}" aria-label="Reducir series">${SVG_MINUS}</button>
+                <input type="number" inputmode="numeric" min="1" max="10" value="${it.sets}" data-rb-field="sets" data-rb-idx="${idx}" class="rb-mini-input" aria-label="Series" />
+                <button type="button" class="rb-step-btn" data-rb-step="sets" data-rb-delta="1" data-rb-idx="${idx}" aria-label="Aumentar series">${SVG_PLUS}</button>
+              </div>
+            </div>
+
+            <div class="rb-stepper-group">
+              <span class="rb-control-label">Reps</span>
+              <div class="rb-stepper">
+                <button type="button" class="rb-step-btn" data-rb-step="reps" data-rb-delta="-1" data-rb-idx="${idx}" aria-label="Reducir repeticiones">${SVG_MINUS}</button>
+                <input type="number" inputmode="numeric" min="1" max="50" value="${it.reps}" data-rb-field="reps" data-rb-idx="${idx}" class="rb-mini-input" aria-label="Repeticiones" />
+                <button type="button" class="rb-step-btn" data-rb-step="reps" data-rb-delta="1" data-rb-idx="${idx}" aria-label="Aumentar repeticiones">${SVG_PLUS}</button>
+              </div>
+            </div>
+
+            <div class="rb-stepper-group rb-rest-group">
+              <span class="rb-control-label">Descanso</span>
+              <button type="button" class="rb-rest-btn tabular" data-rb-rest="${idx}" title="Toca para cambiar el descanso">${restSec} s</button>
+            </div>
           </div>
         </div>
       `;
@@ -1512,7 +1670,7 @@ export function createWorkoutController(ctx) {
     });
 
     $('open-plate-calc-btn')?.addEventListener('click', () => openPlateModal());
-    $('open-routine-builder-btn')?.addEventListener('click', openRoutineBuilderModal);
+    $('open-routine-builder-btn')?.addEventListener('click', () => openRoutineBuilderModal(null));
     $('jump-symmetry-from-workout')?.addEventListener('click', () => switchView('symmetry'));
     $('symmetry-start-workout-btn')?.addEventListener('click', () => switchView('workout'));
 
@@ -1531,6 +1689,12 @@ export function createWorkoutController(ctx) {
         const all = [...state.customRoutines, ...PRESET_ROUTINES];
         const found = all.find(r => r.id === startBtn.dataset.startRoutine);
         if (found) startWorkoutFromRoutine(found);
+        return;
+      }
+      const editRt = e.target.closest('[data-edit-routine]');
+      if (editRt) {
+        const found = state.customRoutines.find(r => r.id === editRt.dataset.editRoutine);
+        if (found) openRoutineBuilderModal(found);
         return;
       }
       const delRt = e.target.closest('[data-delete-routine]');
@@ -1954,34 +2118,75 @@ export function createWorkoutController(ctx) {
     $('plate-target-input')?.addEventListener('input', renderPlateCalculatorOutput);
     $('plate-bar-select')?.addEventListener('change', renderPlateCalculatorOutput);
 
-    // Modal: Exercise Picker
+    // Modal: Exercise Picker (1-tap chips + multi-select in routine mode)
     let pickerTimer = null;
     $('exercise-picker-close-btn')?.addEventListener('click', closeExercisePickerModal);
+    $('picker-done-btn')?.addEventListener('click', closeExercisePickerModal);
     $('exercise-picker-modal')?.addEventListener('click', e => { if (e.target === $('exercise-picker-modal')) closeExercisePickerModal(); });
     $('picker-search-input')?.addEventListener('input', e => {
       ui.pickerQuery = e.target.value;
+      const clearBtn = $('picker-search-clear-btn');
+      if (clearBtn) clearBtn.hidden = !ui.pickerQuery.trim();
       clearTimeout(pickerTimer);
       pickerTimer = setTimeout(() => renderExercisePickerList(), 50);
     });
-    $('picker-muscle-select')?.addEventListener('change', e => {
-      ui.pickerMuscle = e.target.value;
+    $('picker-search-clear-btn')?.addEventListener('click', () => {
+      ui.pickerQuery = '';
+      const input = $('picker-search-input');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      const clearBtn = $('picker-search-clear-btn');
+      if (clearBtn) clearBtn.hidden = true;
+      renderExercisePickerList();
+    });
+    $('picker-muscle-chips')?.addEventListener('click', e => {
+      const chip = e.target.closest('[data-picker-muscle]');
+      if (!chip) return;
+      const next = chip.dataset.pickerMuscle || 'all';
+      if (ui.pickerMuscle === next) return;
+      ui.pickerMuscle = next;
+      document.querySelectorAll('#picker-muscle-chips [data-picker-muscle]').forEach(btn => {
+        const active = btn.dataset.pickerMuscle === next;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
       renderExercisePickerList();
     });
     $('exercise-picker-list')?.addEventListener('click', e => {
       const row = e.target.closest('[data-pick-exercise]');
       if (!row) return;
       const exId = row.dataset.pickExercise;
-      closeExercisePickerModal();
       if (ui.pickerMode === 'routine') {
-        const ex = findExerciseById(exId, state.customExercises);
-        ui.routineDraftExercises.push({
-          exerciseId: exId,
-          sets: 3,
-          reps: ex?.repRange?.[0] || 10,
-          restSec: ex?.restSec || 90
-        });
+        const existingIdx = ui.routineDraftExercises.findIndex(it => it.exerciseId === exId);
+        let picked = false;
+        if (existingIdx >= 0) {
+          ui.routineDraftExercises.splice(existingIdx, 1);
+          picked = false;
+        } else {
+          const ex = findExerciseById(exId, state.customExercises);
+          ui.routineDraftExercises.push({
+            exerciseId: exId,
+            sets: 3,
+            reps: ex?.repRange?.[0] || 10,
+            restSec: ex?.restSec || 90
+          });
+          picked = true;
+        }
+        triggerHaptic?.(10);
+        // Patch picked state in place so scroll position in the picker never jumps
+        row.classList.toggle('is-picked', picked);
+        row.setAttribute('aria-pressed', picked ? 'true' : 'false');
+        const tagEl = row.querySelector('.picker-add-tag');
+        if (tagEl) {
+          tagEl.classList.toggle('is-picked', picked);
+          tagEl.innerHTML = picked ? `${SVG_CHECK}<span>Añadido</span>` : 'Añadir';
+        }
+        updatePickerSelectionSummary();
         renderRoutineDraftExercises();
       } else {
+        closeExercisePickerModal();
         addExerciseToActiveWorkout(exId);
       }
     });
@@ -2007,9 +2212,59 @@ export function createWorkoutController(ctx) {
       if (!field) return;
       const idx = Number(e.target.dataset.rbIdx);
       const it = ui.routineDraftExercises[idx];
-      if (it) it[field] = Math.max(1, Math.min(50, Math.round(Number(e.target.value) || 1)));
+      if (!it) return;
+      const maxVal = field === 'sets' ? 10 : 50;
+      it[field] = Math.max(1, Math.min(maxVal, Math.round(Number(e.target.value) || 1)));
+      updateRoutineSummaryDom();
     });
     $('rb-exercises-list')?.addEventListener('click', e => {
+      if (e.target.closest('[data-rb-open-picker]')) {
+        openExercisePickerModal('routine');
+        return;
+      }
+      const stepBtn = e.target.closest('[data-rb-step]');
+      if (stepBtn) {
+        const field = stepBtn.dataset.rbStep;
+        const delta = Number(stepBtn.dataset.rbDelta) || 0;
+        const idx = Number(stepBtn.dataset.rbIdx);
+        const it = ui.routineDraftExercises[idx];
+        if (!it) return;
+        const maxVal = field === 'sets' ? 10 : 50;
+        const nextVal = Math.max(1, Math.min(maxVal, (Number(it[field]) || 1) + delta));
+        it[field] = nextVal;
+        const rowEl = stepBtn.closest('[data-rb-row]');
+        const inputEl = rowEl?.querySelector(`[data-rb-field="${field}"]`);
+        if (inputEl) inputEl.value = String(nextVal);
+        updateRoutineSummaryDom();
+        triggerHaptic?.(8);
+        return;
+      }
+      const restBtn = e.target.closest('[data-rb-rest]');
+      if (restBtn) {
+        const idx = Number(restBtn.dataset.rbRest);
+        const it = ui.routineDraftExercises[idx];
+        if (!it) return;
+        const curIdx = REST_PRESETS.indexOf(Number(it.restSec) || 90);
+        const nextSec = REST_PRESETS[(curIdx + 1) % REST_PRESETS.length];
+        it.restSec = nextSec;
+        restBtn.textContent = `${nextSec} s`;
+        updateRoutineSummaryDom();
+        triggerHaptic?.(8);
+        return;
+      }
+      const moveBtn = e.target.closest('[data-rb-move]');
+      if (moveBtn) {
+        const idx = Number(moveBtn.dataset.rbIdx);
+        const dir = moveBtn.dataset.rbMove === 'up' ? -1 : 1;
+        const nextIdx = idx + dir;
+        if (nextIdx >= 0 && nextIdx < ui.routineDraftExercises.length) {
+          const arr = ui.routineDraftExercises;
+          [arr[idx], arr[nextIdx]] = [arr[nextIdx], arr[idx]];
+          renderRoutineDraftExercises();
+          triggerHaptic?.(10);
+        }
+        return;
+      }
       const del = e.target.closest('[data-rb-del]');
       if (!del) return;
       ui.routineDraftExercises.splice(Number(del.dataset.rbDel), 1);
@@ -2023,19 +2278,24 @@ export function createWorkoutController(ctx) {
         showToast('Añade al menos 1 ejercicio a tu rutina');
         return;
       }
-      const newRoutine = {
-        id: `rt-${Date.now()}`,
+      const isEdit = Boolean(ui.editingRoutineId);
+      const savedRoutine = {
+        id: isEdit ? ui.editingRoutineId : `rt-${Date.now()}`,
         name,
-        tag: `Personalizada · ${ui.routineDraftExercises.length} ejercicios`,
+        tag: `Personalizada · ${ui.routineDraftExercises.length} ${ui.routineDraftExercises.length === 1 ? 'ejercicio' : 'ejercicios'}`,
         focus: $('rb-focus').value.trim().slice(0, 140) || 'Rutina personalizada',
         custom: true,
         exercises: ui.routineDraftExercises.map(x => ({ ...x }))
       };
-      state.customRoutines = [newRoutine, ...state.customRoutines];
+      if (isEdit) {
+        state.customRoutines = state.customRoutines.map(r => (r.id === savedRoutine.id ? savedRoutine : r));
+      } else {
+        state.customRoutines = [savedRoutine, ...state.customRoutines];
+      }
       saveCustomRoutines(state.customRoutines);
       closeRoutineBuilderModal();
       renderWorkoutView();
-      showToast(`Rutina creada: ${name}`);
+      showToast(isEdit ? `Rutina actualizada: ${name}` : `Rutina creada: ${name}`);
     });
 
     // Modal: Workout Summary
