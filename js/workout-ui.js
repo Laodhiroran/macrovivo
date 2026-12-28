@@ -23,8 +23,17 @@ import {
   suggestProgressiveOverload,
   detectWorkoutPRs,
   computeWorkoutStreak,
-  estimateWorkoutCalories
+  estimateWorkoutCalories,
+  generateWarmupSets,
+  cycleSupersetGroup
 } from './workout.js';
+import {
+  computeWeightTrend,
+  computeAdaptiveTdee,
+  buildConsistencyCalendar,
+  getExerciseProgressionSeries
+} from './analytics.js';
+import { shareOrDownloadWorkoutCard } from './share-card.js';
 import { renderBodyMapSvg } from './body-map.js';
 import {
   getTodayKey,
@@ -34,7 +43,9 @@ import {
   saveCustomRoutines,
   saveCustomExercises,
   saveMeasurements,
-  saveAthleteProfile
+  saveAthleteProfile,
+  saveExerciseNotes,
+  saveGoals
 } from './storage.js';
 
 const SVG_CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -47,6 +58,7 @@ const SVG_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stro
 const SVG_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const SVG_EDIT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const SVG_DUMBBELL = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>';
+const SVG_SHARE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
 const REST_PRESETS = [45, 60, 90, 120, 150, 180];
 
 const SET_TYPES = [
@@ -82,6 +94,7 @@ export function createWorkoutController(ctx) {
     triggerHaptic,
     switchView,
     onAthleteProfileUpdated,
+    onGoalsUpdated,
     syncOverlayScrollLock,
     closeMobileDrawer
   } = ctx;
@@ -98,6 +111,7 @@ export function createWorkoutController(ctx) {
     pickerMuscle: 'all',
     editingRoutineId: null,
     routineDraftExercises: [],
+    lastSummaryPayload: null,
     restTimer: {
       active: false,
       totalSec: 90,
@@ -564,6 +578,30 @@ export function createWorkoutController(ctx) {
       `;
     }
 
+    const calGrid = $('consistency-calendar-grid');
+    const calSub = $('consistency-summary-text');
+    if (calGrid) {
+      const cal = buildConsistencyCalendar({
+        workouts: state.workouts,
+        logs: state.logs,
+        todayKey: getTodayKey(),
+        days: 28
+      });
+      if (calSub) {
+        calSub.textContent = `${cal.activeDays}/28 días activos · ${cal.workoutDays} entrenamientos · ${cal.nutritionDays} días de nutrición`;
+      }
+      calGrid.innerHTML = cal.days.map(d => {
+        const cls = d.level === 3 ? 'lvl-both' : d.level === 2 ? 'lvl-wk' : d.level === 1 ? 'lvl-nut' : 'lvl-empty';
+        const title = `${d.dateKey}: ${d.hasWorkout ? 'Entrenamiento' : 'Descanso'} · ${d.hasNutrition ? 'Dieta registrada' : 'Sin registro dieta'}`;
+        return `
+          <div class="cal-cell ${cls}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
+            <span class="cal-cell-wd">${d.weekdayShort}</span>
+            <span class="cal-cell-num">${d.dayNum}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
     const allRoutines = [...state.customRoutines, ...PRESET_ROUTINES];
     const rBadge = $('routines-count-badge');
     if (rBadge) rBadge.textContent = `${allRoutines.length} rutinas`;
@@ -644,6 +682,7 @@ export function createWorkoutController(ctx) {
                   <h4 class="history-title">${escapeHtml(w.name)}</h4>
                 </div>
                 <div class="history-actions">
+                  <button type="button" class="icon-btn icon-btn-sm" data-share-workout="${escapeHtml(w.id)}" aria-label="Compartir tarjeta de ${escapeHtml(w.name)}" title="Compartir tarjeta PNG">${SVG_SHARE}</button>
                   <button type="button" class="btn-secondary btn-compact" data-repeat-workout="${escapeHtml(w.id)}">Repetir</button>
                   <button type="button" class="icon-btn icon-btn-sm" data-delete-workout="${escapeHtml(w.id)}" aria-label="Eliminar sesión ${escapeHtml(w.name)}">${SVG_CLOSE}</button>
                 </div>
@@ -723,13 +762,21 @@ export function createWorkoutController(ctx) {
           const lastPerf = getLastExercisePerformance(ex.id, state.workouts);
           const overload = suggestProgressiveOverload(ex, lastPerf?.sets || [], u);
           const mLabel = MUSCLE_MAP[ex.primary]?.shortName || ex.primary;
-          const firstWeightDisp = item.sets[0]?.weightKg ? displayWeightNum(item.sets[0].weightKg, u) : (u === 'lb' ? '135' : '60');
+          const firstWorkingSet = item.sets.find(s => s.type !== 'warmup' && s.weightKg > 0) || item.sets[0];
+          const firstWeightDisp = firstWorkingSet?.weightKg ? displayWeightNum(firstWorkingSet.weightKg, u) : (u === 'lb' ? '135' : '60');
+          const superset = item.supersetGroup || null;
+          const savedNote = typeof item.note === 'string' ? item.note : (state.exerciseNotes?.[ex.id] || '');
+          const prevWorkingSets = (lastPerf?.sets || []).filter(ps => ps.type !== 'warmup');
+          const prevWarmupSets = (lastPerf?.sets || []).filter(ps => ps.type === 'warmup');
+          let workSetCounter = 0;
+          let warmSetCounter = 0;
 
           return `
-            <article class="wk-ex-card" data-ex-idx="${exIdx}">
+            <article class="wk-ex-card${superset ? ` wk-superset wk-superset-${superset.toLowerCase()}` : ''}" data-ex-idx="${exIdx}">
               <div class="wk-ex-head">
                 <div class="wk-ex-title-col">
                   <div class="wk-ex-badges">
+                    ${superset ? `<span class="superset-pill superset-pill-${superset.toLowerCase()}">Superserie ${escapeHtml(superset)}</span>` : ''}
                     <span class="muscle-mini-chip">${escapeHtml(mLabel)}</span>
                     <span class="equip-mini-chip">${escapeHtml(EQUIP_MAP[ex.equipment] || ex.equipment)}</span>
                     <span class="overload-chip">${escapeHtml(overload.label)}</span>
@@ -739,10 +786,22 @@ export function createWorkoutController(ctx) {
                   </button>
                 </div>
                 <div class="wk-ex-tools">
-                  <button type="button" class="icon-btn icon-btn-sm" data-open-ex-detail="${escapeHtml(ex.id)}" aria-label="Ver técnica de ${escapeHtml(ex.name)}" title="Técnica y récords">${SVG_INFO}</button>
+                  <button type="button" class="icon-btn icon-btn-sm" data-open-ex-detail="${escapeHtml(ex.id)}" aria-label="Ver técnica de ${escapeHtml(ex.name)}" title="Técnica y progresión">${SVG_INFO}</button>
                   <button type="button" class="icon-btn icon-btn-sm" data-open-plate-weight="${escapeHtml(firstWeightDisp)}" aria-label="Calcular discos para ${escapeHtml(ex.name)}" title="Calculadora de discos">${SVG_DISC}</button>
                   <button type="button" class="icon-btn icon-btn-sm" data-remove-wk-ex="${exIdx}" aria-label="Quitar ${escapeHtml(ex.name)} de la sesión" title="Quitar ejercicio">${SVG_CLOSE}</button>
                 </div>
+              </div>
+
+              <div class="wk-ex-note-row">
+                <input
+                  type="text"
+                  class="wk-ex-note-input"
+                  maxlength="120"
+                  data-ex-note-idx="${exIdx}"
+                  value="${escapeHtml(savedNote)}"
+                  placeholder="Nota técnica o ajuste de máquina (se recuerda en próximas sesiones)..."
+                  aria-label="Nota para ${escapeHtml(ex.name)}"
+                />
               </div>
 
               <div class="set-table" role="table" aria-label="Series de ${escapeHtml(ex.name)}">
@@ -756,7 +815,10 @@ export function createWorkoutController(ctx) {
                 </div>
                 ${item.sets.map((s, sIdx) => {
                   const typeMeta = SET_TYPES.find(t => t.id === s.type) || SET_TYPES[0];
-                  const prevSet = lastPerf?.sets?.[sIdx] || null;
+                  const isWarmup = typeMeta.id === 'warmup';
+                  const prevSet = isWarmup
+                    ? (prevWarmupSets[warmSetCounter++] || null)
+                    : (prevWorkingSets[workSetCounter++] || null);
                   const prevLabel = prevSet
                     ? `${displayWeightNum(prevSet.weightKg, u)}×${prevSet.reps}`
                     : '-';
@@ -764,7 +826,7 @@ export function createWorkoutController(ctx) {
                   return `
                     <div class="set-row${s.done ? ' is-done' : ''}" role="row" data-set-row="${exIdx}:${sIdx}">
                       <button type="button" class="set-type-btn type-${typeMeta.id}" data-cycle-set-type="${exIdx}:${sIdx}" title="${typeMeta.title}" aria-label="Tipo de serie ${sIdx + 1}: ${typeMeta.title}">
-                        ${typeMeta.id === 'normal' ? (sIdx + 1) : typeMeta.short}
+                        ${typeMeta.id === 'normal' ? workSetCounter : typeMeta.short}
                       </button>
                       <button type="button" class="set-prev-btn tabular" data-copy-prev="${exIdx}:${sIdx}" data-prev-w="${prevSet ? prevSet.weightKg : ''}" data-prev-r="${prevSet ? prevSet.reps : ''}" ${prevSet ? '' : 'disabled'} title="Copiar peso y repeticiones anteriores">
                         ${escapeHtml(prevLabel)}
@@ -787,8 +849,12 @@ export function createWorkoutController(ctx) {
               </div>
 
               <div class="wk-ex-foot">
-                <button type="button" class="btn-secondary btn-compact" data-add-set="${exIdx}">${SVG_PLUS} Agregar serie</button>
-                <span class="tabular" style="font-size:0.78rem; color:var(--ink-muted);">Descanso sugerido: ${item.restSec || 90}s</span>
+                <div class="wk-ex-foot-btns">
+                  <button type="button" class="btn-secondary btn-compact" data-add-set="${exIdx}">${SVG_PLUS} Serie</button>
+                  <button type="button" class="btn-secondary btn-compact" data-add-warmup="${exIdx}" title="Generar series de calentamiento progresivo (W)">+ Calent.</button>
+                  <button type="button" class="btn-secondary btn-compact${superset ? ' is-superset-active' : ''}" data-toggle-superset="${exIdx}" title="Agrupar en superserie (A/B/C)">${superset ? `Superserie ${superset}` : 'Superserie'}</button>
+                </div>
+                <span class="tabular" style="font-size:0.78rem; color:var(--ink-muted);">Descanso: ${item.restSec || 90}s</span>
               </div>
             </article>
           `;
@@ -1108,6 +1174,7 @@ export function createWorkoutController(ctx) {
   function renderMeasurementsSection() {
     const items = [...state.measurements].sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));
     const badge = $('measurements-trend-badge');
+    const tdeeBox = $('adaptive-tdee-box');
     const chartEl = $('weight-trend-chart');
     const histEl = $('measurements-history');
 
@@ -1116,56 +1183,99 @@ export function createWorkoutController(ctx) {
       wInput.placeholder = String(state.athleteProfile.bodyweightKg || 72);
     }
 
+    // MacroFactor-style Adaptive TDEE & EMA Weight Trend Coach
+    const goalMode = $('calc-goal-type')?.value || 'maintain';
+    const tdee = computeAdaptiveTdee({
+      logs: state.logs,
+      measurements: state.measurements,
+      goals: state.goals,
+      goalMode,
+      todayKey: getTodayKey()
+    });
+
+    if (tdeeBox) {
+      if (tdee.status === 'ready') {
+        const rateStr = `${tdee.weeklyRateKg >= 0 ? '+' : ''}${tdee.weeklyRateKg} kg/sem`;
+        const canApply = Math.abs(tdee.deltaFromGoal) >= 50 && tdee.suggestedKcal;
+        tdeeBox.innerHTML = `
+          <div class="tdee-coach-head">
+            <span class="tdee-coach-title">Coach metabólico adaptativo</span>
+            <span class="tdee-coach-pill tabular">Gasto real ~${fmtInt(tdee.estimatedTdee)} kcal</span>
+          </div>
+          <div class="tdee-coach-kpis tabular">
+            <div><span>Tendencia EMA</span><strong>${tdee.latestTrendKg} kg</strong></div>
+            <div><span>Ritmo semanal</span><strong>${rateStr}</strong></div>
+            <div><span>Ingesta prom.</span><strong>${fmtInt(tdee.avgDailyKcal)} kcal</strong></div>
+          </div>
+          <p class="tdee-coach-copy">${escapeHtml(tdee.recommendationCopy)}</p>
+          ${canApply ? `
+            <button type="button" class="btn-primary btn-compact" data-apply-tdee-kcal="${tdee.suggestedKcal}">
+              Aplicar ${fmtInt(tdee.suggestedKcal)} kcal a mi meta diaria
+            </button>
+          ` : ''}
+        `;
+      } else {
+        tdeeBox.innerHTML = `
+          <div class="tdee-coach-head">
+            <span class="tdee-coach-title">Coach metabólico adaptativo</span>
+            <span class="tdee-coach-pill tdee-pill-muted tabular">Calibrando</span>
+          </div>
+          <p class="tdee-coach-copy">${escapeHtml(tdee.recommendationCopy)}</p>
+        `;
+      }
+    }
+
     if (items.length === 0) {
       if (badge) badge.textContent = 'Sin registros';
       if (chartEl) {
-        chartEl.innerHTML = `<div class="empty-inline-state">Registra tu peso hoy para visualizar tu curva de tendencia y calibrar tu fuerza relativa.</div>`;
+        chartEl.innerHTML = `<div class="empty-inline-state">Registra tu peso hoy para visualizar tu curva de tendencia EMA y calibrar tu fuerza relativa.</div>`;
       }
       if (histEl) histEl.innerHTML = '';
       return;
     }
 
+    const trendRes = computeWeightTrend(items);
     const latest = items[0];
-    const oldest = items[Math.min(items.length - 1, 6)];
-    const delta = Math.round((latest.weightKg - oldest.weightKg) * 10) / 10;
-    const deltaSign = delta > 0 ? `+${delta}` : `${delta}`;
+    const rateSign = trendRes.weeklyRateKg > 0 ? `+${trendRes.weeklyRateKg}` : `${trendRes.weeklyRateKg}`;
     if (badge) {
       badge.textContent = items.length >= 2
-        ? `${latest.weightKg} kg (${deltaSign} kg tendencia)`
+        ? `${latest.weightKg} kg · EMA ${trendRes.latestTrendKg} kg (${rateSign}/sem)`
         : `Actual: ${latest.weightKg} kg`;
     }
 
     if (chartEl) {
-      const series = [...items].slice(0, 12).reverse();
-      const weights = series.map(x => Number(x.weightKg) || 0);
-      const minW = Math.min(...weights) - 1;
-      const maxW = Math.max(...weights) + 1;
+      const series = trendRes.points.slice(-14);
+      const allVals = series.flatMap(x => [x.rawKg, x.trendKg]);
+      const minW = Math.min(...allVals) - 0.8;
+      const maxW = Math.max(...allVals) + 0.8;
       const span = Math.max(1, maxW - minW);
       const W = 320;
-      const H = 110;
+      const H = 114;
       const padX = 18;
       const padY = 16;
 
+      const mapY = val => Number((H - padY - ((val - minW) / span) * (H - padY * 2)).toFixed(1));
       const pts = series.map((pt, i) => {
         const x = series.length === 1
           ? W / 2
-          : padX + (i / (series.length - 1)) * (W - padX * 2);
-        const y = H - padY - ((pt.weightKg - minW) / span) * (H - padY * 2);
-        return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), w: pt.weightKg, d: pt.dateKey };
+          : Number((padX + (i / (series.length - 1)) * (W - padX * 2)).toFixed(1));
+        return { x, yRaw: mapY(pt.rawKg), yTrend: mapY(pt.trendKg), raw: pt.rawKg, trend: pt.trendKg, d: pt.dateKey };
       });
 
-      const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' ');
+      const rawPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.yRaw}`).join(' ');
+      const trendPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.yTrend}`).join(' ');
       chartEl.innerHTML = `
         <div class="weight-svg-wrap">
-          <svg viewBox="0 0 ${W} ${H}" class="weight-trend-svg" role="img" aria-label="Tendencia de peso corporal">
+          <svg viewBox="0 0 ${W} ${H}" class="weight-trend-svg" role="img" aria-label="Curva de peso real y tendencia EMA">
             <line x1="${padX}" y1="${padY}" x2="${W - padX}" y2="${padY}" class="wt-grid-line" />
             <line x1="${padX}" y1="${H - padY}" x2="${W - padX}" y2="${H - padY}" class="wt-grid-line" />
-            ${pts.length > 1 ? `<path d="${linePath}" fill="none" class="wt-line" />` : ''}
-            ${pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" class="wt-dot"><title>${p.d}: ${p.w} kg</title></circle>`).join('')}
+            ${pts.length > 1 ? `<path d="${rawPath}" fill="none" class="wt-raw-line" />` : ''}
+            ${pts.length > 1 ? `<path d="${trendPath}" fill="none" class="wt-line" />` : ''}
+            ${pts.map(p => `<circle cx="${p.x}" cy="${p.yRaw}" r="3.5" class="wt-dot"><title>${p.d}: ${p.raw} kg (EMA ${p.trend} kg)</title></circle>`).join('')}
           </svg>
           <div class="wt-axis-labels tabular">
-            <span>${series[0].dateKey} (${series[0].weightKg} kg)</span>
-            <span>${series[series.length - 1].dateKey} (${series[series.length - 1].weightKg} kg)</span>
+            <span>${series[0].dateKey} (${series[0].rawKg} kg)</span>
+            <span>Tendencia EMA: ${series[series.length - 1].trendKg} kg</span>
           </div>
         </div>
       `;
@@ -1382,7 +1492,45 @@ export function createWorkoutController(ctx) {
     const sym = getSymmetry();
     const stat = sym.exerciseRanks[ex.id] || null;
     const last = getLastExercisePerformance(ex.id, state.workouts);
+    const progSeries = getExerciseProgressionSeries(ex.id, state.workouts, 10);
     const u = unit();
+
+    let progChartHtml = '';
+    if (progSeries.length >= 2) {
+      const vals = progSeries.map(pt => (u === 'lb' ? kgToLb(pt.best1RM) : pt.best1RM));
+      const minV = Math.max(0, Math.min(...vals) * 0.92);
+      const maxV = Math.max(minV + 1, Math.max(...vals) * 1.05);
+      const W = 320;
+      const H = 96;
+      const padX = 16;
+      const padY = 14;
+      const pts = progSeries.map((pt, i) => {
+        const val = vals[i];
+        const x = Number((padX + (i / (progSeries.length - 1)) * (W - padX * 2)).toFixed(1));
+        const y = Number((H - padY - ((val - minV) / (maxV - minV)) * (H - padY * 2)).toFixed(1));
+        return { x, y, val: Math.round(val * 10) / 10, d: pt.dateKey, vol: pt.totalVolumeKg };
+      });
+      const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`).join(' ');
+      const gain = Math.round((vals[vals.length - 1] - vals[0]) * 10) / 10;
+      progChartHtml = `
+        <div class="ex-prog-chart-block">
+          <div class="ex-prog-head">
+            <h4>Progresión 1RM estimado (${progSeries.length} sesiones)</h4>
+            <span class="tabular ex-prog-delta ${gain >= 0 ? 'is-up' : ''}">${gain >= 0 ? '+' : ''}${gain} ${u}</span>
+          </div>
+          <svg viewBox="0 0 ${W} ${H}" class="weight-trend-svg" role="img" aria-label="Progresión de fuerza 1RM en ${escapeHtml(ex.name)}">
+            <line x1="${padX}" y1="${padY}" x2="${W - padX}" y2="${padY}" class="wt-grid-line" />
+            <line x1="${padX}" y1="${H - padY}" x2="${W - padX}" y2="${H - padY}" class="wt-grid-line" />
+            <path d="${pathD}" fill="none" class="wt-line" />
+            ${pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3.6" class="wt-dot"><title>${p.d}: 1RM ${p.val} ${u}</title></circle>`).join('')}
+          </svg>
+          <div class="wt-axis-labels tabular">
+            <span>${pts[0].d} (${pts[0].val} ${u})</span>
+            <span>${pts[pts.length - 1].d} (${pts[pts.length - 1].val} ${u})</span>
+          </div>
+        </div>
+      `;
+    }
 
     $('exercise-detail-title').textContent = ex.name;
     $('exercise-detail-body').innerHTML = `
@@ -1407,6 +1555,8 @@ export function createWorkoutController(ctx) {
         <div><span>Descanso</span><strong>${ex.restSec || 90} s</strong></div>
         <div><span>Mejor 1RM est.</span><strong>${stat ? formatWeight(stat.best1RM, u) : '-'}</strong></div>
       </div>
+
+      ${progChartHtml}
 
       ${last ? `
         <div class="ex-detail-last">
@@ -1577,6 +1727,7 @@ export function createWorkoutController(ctx) {
 
   function openWorkoutSummaryModal(finished, records, rankUps) {
     prepareForModalOpen();
+    ui.lastSummaryPayload = { finished, records, rankUps };
     const u = unit();
     const doneSets = finished.exercises.reduce((s, ex) => s + ex.sets.length, 0);
     const volKg = finished.exercises.reduce(
@@ -1730,6 +1881,24 @@ export function createWorkoutController(ctx) {
         }
         return;
       }
+      const shareWk = e.target.closest('[data-share-workout]');
+      if (shareWk) {
+        const found = state.workouts.find(w => w.id === shareWk.dataset.shareWorkout);
+        if (found) {
+          const sym = getSymmetry();
+          shareOrDownloadWorkoutCard(found, {
+            unit: unit(),
+            globalRankLabel: sym.globalRank.score > 0 ? sym.globalRank.label : '',
+            bodyweightKg: state.athleteProfile.bodyweightKg,
+            exerciseNameLookup: id => findExerciseById(id, state.customExercises)?.name || id,
+            dateLabel: formatFriendlyDate(found.dateKey)
+          }).then(res => {
+            if (res === 'downloaded') showToast('Tarjeta PNG guardada en Descargas');
+            else if (res === 'shared') showToast('Tarjeta compartida');
+          }).catch(() => showToast('No se pudo generar la tarjeta PNG'));
+        }
+        return;
+      }
       const delWk = e.target.closest('[data-delete-workout]');
       if (delWk) {
         const id = delWk.dataset.deleteWorkout;
@@ -1779,6 +1948,43 @@ export function createWorkoutController(ctx) {
         wk.exercises.splice(idx, 1);
         saveActiveWorkout(wk);
         renderActiveWorkoutStage();
+        return;
+      }
+
+      const addWarmup = e.target.closest('[data-add-warmup]');
+      if (addWarmup) {
+        const idx = Number(addWarmup.dataset.addWarmup);
+        const exItem = wk.exercises[idx];
+        if (!exItem || exItem.sets.length >= 18) return;
+        const exDef = findExerciseById(exItem.exerciseId, state.customExercises);
+        const firstWorkSet = exItem.sets.find(s => s.type !== 'warmup' && Number(s.weightKg) > 0);
+        const lastPerf = getLastExercisePerformance(exItem.exerciseId, state.workouts);
+        const refWeightKg = firstWorkSet?.weightKg || lastPerf?.sets?.[0]?.weightKg || (exDef?.bodyweight ? 0 : 40);
+        const warmups = generateWarmupSets(refWeightKg, {
+          unit: unit(),
+          isBodyweight: Boolean(exDef?.bodyweight)
+        }).map((ws, i) => ({
+          ...ws,
+          id: `ws-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`
+        }));
+        exItem.sets = [...warmups, ...exItem.sets];
+        saveActiveWorkout(wk);
+        renderActiveWorkoutStage();
+        triggerHaptic(10);
+        showToast(`${warmups.length} ${warmups.length === 1 ? 'serie' : 'series'} de calentamiento (W) añadidas`);
+        return;
+      }
+
+      const supBtn = e.target.closest('[data-toggle-superset]');
+      if (supBtn) {
+        const idx = Number(supBtn.dataset.toggleSuperset);
+        const exItem = wk.exercises[idx];
+        if (!exItem) return;
+        exItem.supersetGroup = cycleSupersetGroup(exItem.supersetGroup || null);
+        saveActiveWorkout(wk);
+        renderActiveWorkoutStage();
+        triggerHaptic(8);
+        showToast(exItem.supersetGroup ? `Agrupado en Superserie ${exItem.supersetGroup}` : 'Superserie desactivada');
         return;
       }
 
@@ -1882,6 +2088,18 @@ export function createWorkoutController(ctx) {
       if (e.target.id === 'active-wk-name-input') {
         wk.name = e.target.value.slice(0, 80);
         saveActiveWorkout(wk);
+        return;
+      }
+      if (e.target.dataset?.exNoteIdx !== undefined) {
+        const idx = Number(e.target.dataset.exNoteIdx);
+        const exItem = wk.exercises[idx];
+        if (exItem) {
+          const text = e.target.value.slice(0, 120);
+          exItem.note = text;
+          state.exerciseNotes = { ...(state.exerciseNotes || {}), [exItem.exerciseId]: text };
+          saveExerciseNotes(state.exerciseNotes);
+          saveActiveWorkout(wk);
+        }
         return;
       }
       const field = e.target.dataset?.setField;
@@ -2305,6 +2523,50 @@ export function createWorkoutController(ctx) {
     $('summary-open-symmetry-btn')?.addEventListener('click', () => {
       closeWorkoutSummaryModal();
       switchView('symmetry');
+    });
+    $('summary-share-card-btn')?.addEventListener('click', () => {
+      const payload = ui.lastSummaryPayload;
+      if (!payload?.finished) return;
+      const sym = getSymmetry();
+      shareOrDownloadWorkoutCard(payload.finished, {
+        unit: unit(),
+        rankUps: payload.rankUps || [],
+        records: payload.records || [],
+        globalRankLabel: sym.globalRank.score > 0 ? sym.globalRank.label : '',
+        bodyweightKg: state.athleteProfile.bodyweightKg,
+        exerciseNameLookup: id => findExerciseById(id, state.customExercises)?.name || id,
+        dateLabel: formatFriendlyDate(payload.finished.dateKey)
+      }).then(res => {
+        if (res === 'downloaded') showToast('Tarjeta PNG descargada');
+        else if (res === 'shared') showToast('Tarjeta compartida');
+      }).catch(() => showToast('No se pudo generar la tarjeta PNG'));
+    });
+
+    // Adaptive TDEE Coach: 1-tap apply calibrated calorie target
+    $('adaptive-tdee-box')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-apply-tdee-kcal]');
+      if (!btn) return;
+      const nextKcal = Math.max(1200, Math.min(5000, Math.round(Number(btn.dataset.applyTdeeKcal) || 0)));
+      if (!nextKcal) return;
+      const prev = { ...state.goals };
+      const proteinG = Math.max(70, Math.round(prev.p || 140));
+      const fatG = Math.max(35, Math.round((nextKcal * 0.25) / 9));
+      const remKcal = Math.max(200, nextKcal - proteinG * 4 - fatG * 9);
+      const carbG = Math.round(remKcal / 4);
+      state.goals = { ...prev, kcal: nextKcal, p: proteinG, c: carbG, f: fatG };
+      saveGoals(state.goals);
+      onGoalsUpdated?.();
+      renderMeasurementsSection();
+      triggerHaptic(12);
+      showToast(`Meta calibrada a ${fmtInt(nextKcal)} kcal/día`, {
+        actionLabel: 'Deshacer',
+        onAction: () => {
+          state.goals = prev;
+          saveGoals(state.goals);
+          onGoalsUpdated?.();
+          renderMeasurementsSection();
+        }
+      });
     });
 
     if (state.activeWorkout) {

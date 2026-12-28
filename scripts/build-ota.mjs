@@ -12,7 +12,7 @@ const bundlePath = path.join(otaDir, 'bundle.zip');
 const manifestPath = path.join(otaDir, 'manifest.json');
 
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-const version = pkg.version || '5.1.0';
+const version = pkg.version || '6.0.0';
 const minNativeVersionCode = 410;
 
 // 1. Rebuild clean www/ runtime assets
@@ -55,7 +55,7 @@ const manifest = {
   sha256,
   size: zipBytes.length,
   releasedAt: new Date().toISOString(),
-  notes: 'MacroVivo v5.1.0: Corrige el bug visual del menú de opciones en Android (tema nativo + nuevo selector bottom-sheet con guía RPE) y rediseña el creador de rutinas con selección múltiple, chips musculares, controles táctiles de series/reps, descanso configurable, reordenamiento y edición de rutinas.'
+  notes: 'MacroVivo v6.0.0: Inspirado en los líderes de Google Play. Incluye Coach metabólico adaptativo (TDEE real + tendencia EMA de peso), Ayuno intermitente (12:12 a 20:4 con fases metabólicas), Macros rápidos, Calidad nutricional diaria (0-100) y fuentes principales de proteína, Calendario de consistencia 28 días, series de calentamiento automáticas (W), superseries (A/B/C), notas persistentes por ejercicio, gráfica histórica de 1RM y tarjetas PNG compartibles.'
 };
 
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');

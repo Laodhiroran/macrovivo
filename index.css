@@ -6532,6 +6532,502 @@ details[open] > summary .details-chevron {
   }
 }
 
+/* ==================== MacroVivo v6.0: Ayuno, Calidad Diaria, Consistencia, Superseries y TDEE Adaptativo ==================== */
+.fasting-proto-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+  scrollbar-width: none;
+}
+
+.fasting-proto-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.fasting-proto-chip {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.fasting-proto-chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.fasting-proto-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fasting-main-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.fasting-ring-box {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.fasting-ring-pct {
+  position: absolute;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.fasting-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fasting-clock {
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.fasting-rem {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.fasting-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 7px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.fasting-idle-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fasting-stage-detail {
+  margin: 5px 0 0;
+  font-size: 0.79rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.fasting-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.daily-score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.daily-score-badge {
+  min-width: 58px;
+  padding: 6px 8px;
+  border-radius: var(--radius-xs);
+  text-align: center;
+  background: var(--surface-muted);
+  flex-shrink: 0;
+}
+
+.daily-score-badge strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.daily-score-badge span {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.daily-score-badge.score-grade-high {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.daily-score-badge.score-grade-high strong {
+  color: var(--accent-soft-ink);
+}
+
+.daily-score-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.daily-score-grade {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.daily-score-sub {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.top-contributors-wrap {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.top-contrib-head {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.top-contrib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.top-contrib-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.81rem;
+}
+
+.top-contrib-name {
+  color: var(--ink);
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-contrib-val {
+  color: var(--accent-soft-ink);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.qm-live-preview {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* 28-Day Dual Consistency Calendar (Entrenar Hub) */
+.consistency-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.consistency-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.consistency-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.cal-dot-nut { background: var(--carbs); }
+.cal-dot-wk { background: var(--protein); }
+.cal-dot-both { background: var(--accent); }
+
+.consistency-grid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.cal-cell {
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cal-cell-wd {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1;
+}
+
+.cal-cell-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  line-height: 1.1;
+}
+
+.cal-cell.lvl-nut {
+  background: color-mix(in srgb, var(--carbs) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--carbs) 45%, var(--border));
+}
+
+.cal-cell.lvl-wk {
+  background: color-mix(in srgb, var(--protein) 18%, var(--surface));
+  border-color: color-mix(in srgb, var(--protein) 48%, var(--border));
+}
+
+.cal-cell.lvl-both {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.cal-cell.lvl-both .cal-cell-wd,
+.cal-cell.lvl-both .cal-cell-num {
+  color: var(--accent-ink);
+}
+
+@media (max-width: 640px) {
+  .consistency-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+/* Active Workout Pro Controls: Persistent Notes, Warmups & Supersets */
+.wk-ex-card.wk-superset {
+  border-width: 1.5px;
+}
+
+.wk-ex-card.wk-superset-a {
+  border-color: var(--accent);
+}
+
+.wk-ex-card.wk-superset-b {
+  border-color: var(--protein);
+}
+
+.wk-ex-card.wk-superset-c {
+  border-color: var(--carbs);
+}
+
+.superset-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.superset-pill-a {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.superset-pill-b {
+  background: var(--protein-soft);
+  color: var(--protein-soft-ink);
+  border: 1px solid color-mix(in srgb, var(--protein) 45%, transparent);
+}
+
+.superset-pill-c {
+  background: var(--carbs-soft);
+  color: var(--carbs-soft-ink);
+  border: 1px solid color-mix(in srgb, var(--carbs) 45%, transparent);
+}
+
+.wk-ex-note-row {
+  margin-bottom: 10px;
+}
+
+.wk-ex-note-input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+
+.wk-ex-note-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.wk-ex-foot-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.is-superset-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+}
+
+/* Adaptive TDEE Coach & Exercise 1RM Progression Chart */
+.adaptive-tdee-box {
+  padding: 0 0 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tdee-coach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tdee-coach-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tdee-coach-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-soft-ink);
+}
+
+.tdee-coach-pill.tdee-pill-muted {
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+}
+
+.tdee-coach-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tdee-coach-kpis > div {
+  padding: 8px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-muted);
+  text-align: center;
+}
+
+.tdee-coach-kpis span {
+  display: block;
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+}
+
+.tdee-coach-kpis strong {
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.tdee-coach-copy {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.wt-raw-line {
+  stroke: var(--border-strong);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+}
+
+.ex-prog-chart-block {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.ex-prog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ex-prog-head h4 {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.ex-prog-delta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ex-prog-delta.is-up {
+  color: var(--accent-soft-ink);
+}
+
 /* Reduced Motion Respect (MOTION 1 & Android Remove Animations) */
 @media (prefers-reduced-motion: reduce) {
   html {

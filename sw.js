@@ -1,4 +1,4 @@
-const CACHE_NAME = 'macrovivo-v13';
+const CACHE_NAME = 'macrovivo-v14';
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());

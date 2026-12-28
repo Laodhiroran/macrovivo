@@ -12,7 +12,10 @@ const KEYS = {
   CUSTOM_EXERCISES: 'macrovivo_custom_exercises_v1',
   MEASUREMENTS: 'macrovivo_measurements_v1',
   SHOPPING_LIST: 'macrovivo_shopping_list_v1',
-  ATHLETE_PROFILE: 'macrovivo_athlete_profile_v1'
+  ATHLETE_PROFILE: 'macrovivo_athlete_profile_v1',
+  // v6.0: Ayuno intermitente y notas persistentes por ejercicio
+  FASTING: 'macrovivo_fasting_v1',
+  EXERCISE_NOTES: 'macrovivo_ex_notes_v1'
 };
 
 export const DEFAULT_GOALS = {
@@ -268,10 +271,39 @@ export function saveAthleteProfile(profile) {
   safeWrite(KEYS.ATHLETE_PROFILE, { ...DEFAULT_ATHLETE_PROFILE, ...(profile || {}) });
 }
 
+export const DEFAULT_FASTING_STATE = {
+  protocolId: '16:8',
+  activeSession: null,
+  history: []
+};
+
+export function loadFastingState() {
+  const stored = safeRead(KEYS.FASTING, null);
+  if (!stored || typeof stored !== 'object') return { ...DEFAULT_FASTING_STATE };
+  return {
+    protocolId: typeof stored.protocolId === 'string' ? stored.protocolId : '16:8',
+    activeSession: stored.activeSession && typeof stored.activeSession === 'object' ? stored.activeSession : null,
+    history: Array.isArray(stored.history) ? stored.history.slice(0, 60) : []
+  };
+}
+
+export function saveFastingState(fasting) {
+  safeWrite(KEYS.FASTING, { ...DEFAULT_FASTING_STATE, ...(fasting || {}) });
+}
+
+export function loadExerciseNotes() {
+  const map = safeRead(KEYS.EXERCISE_NOTES, {});
+  return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+}
+
+export function saveExerciseNotes(notesMap) {
+  safeWrite(KEYS.EXERCISE_NOTES, notesMap && typeof notesMap === 'object' ? notesMap : {});
+}
+
 export function exportBackupData() {
   return JSON.stringify({
     app: 'MacroVivo',
-    version: 5,
+    version: 6,
     exportedAt: new Date().toISOString(),
     logs: loadAllLogs(),
     water: loadAllWater(),
@@ -283,7 +315,9 @@ export function exportBackupData() {
     customExercises: loadCustomExercises(),
     measurements: loadMeasurements(),
     shoppingList: loadShoppingList(),
-    athleteProfile: loadAthleteProfile()
+    athleteProfile: loadAthleteProfile(),
+    fasting: loadFastingState(),
+    exerciseNotes: loadExerciseNotes()
   }, null, 2);
 }
 
@@ -304,6 +338,12 @@ export function importBackupData(jsonText) {
   if (Array.isArray(parsed.shoppingList)) saveShoppingList(parsed.shoppingList);
   if (parsed.athleteProfile && typeof parsed.athleteProfile === 'object') {
     saveAthleteProfile({ ...DEFAULT_ATHLETE_PROFILE, ...parsed.athleteProfile });
+  }
+  if (parsed.fasting && typeof parsed.fasting === 'object') {
+    saveFastingState(parsed.fasting);
+  }
+  if (parsed.exerciseNotes && typeof parsed.exerciseNotes === 'object' && !Array.isArray(parsed.exerciseNotes)) {
+    saveExerciseNotes(parsed.exerciseNotes);
   }
   return true;
 }

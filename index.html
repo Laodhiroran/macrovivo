@@ -11,8 +11,8 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./fonts/fonts.css?v=5.1.0" />
-  <link rel="stylesheet" href="./index.css?v=5.1.0" />
+  <link rel="stylesheet" href="./fonts/fonts.css?v=6.0.0" />
+  <link rel="stylesheet" href="./index.css?v=6.0.0" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
@@ -381,13 +381,17 @@
 
               <div class="diary-actions-bar">
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button type="button" class="btn-secondary" id="copy-summary-btn">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                    Copiar resumen
+                  <button type="button" class="btn-secondary" id="open-quick-macro-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    Macros rápidos
                   </button>
                   <button type="button" class="btn-secondary" id="duplicate-yesterday-btn">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                     Repetir ayer
+                  </button>
+                  <button type="button" class="btn-secondary" id="copy-summary-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    Copiar resumen
                   </button>
                 </div>
                 <button type="button" class="btn-danger-ghost" id="clear-day-btn">Limpiar día</button>
@@ -418,6 +422,14 @@
                 </div>
               </section>
 
+              <section class="widget-card fasting-card" id="fasting-widget" aria-labelledby="fasting-heading">
+                <div class="widget-head">
+                  <h2 class="widget-title" id="fasting-heading">Ayuno intermitente</h2>
+                  <span class="widget-pill tabular" id="fasting-streak-badge">0 completados</span>
+                </div>
+                <div id="fasting-widget-body"></div>
+              </section>
+
               <section class="widget-card" aria-labelledby="trend-heading">
                 <div class="widget-head">
                   <h2 class="widget-title" id="trend-heading">¿Cómo vas vs tu meta? (7 días)</h2>
@@ -428,10 +440,11 @@
 
               <section class="widget-card" aria-labelledby="balance-heading">
                 <div class="widget-head">
-                  <h2 class="widget-title" id="balance-heading">Distribución calórica</h2>
+                  <h2 class="widget-title" id="balance-heading">Calidad y balance diario</h2>
                   <span class="widget-pill tabular" id="total-entries-badge">0 alimentos</span>
                 </div>
-                <div class="macro-ratio-bar" style="height: 10px; margin-top: 0;">
+                <div id="daily-score-wrap" class="daily-score-wrap"></div>
+                <div class="macro-ratio-bar" style="height: 10px; margin-top: 12px;">
                   <div class="ratio-seg p" id="day-bar-p" style="width: 33%"></div>
                   <div class="ratio-seg c" id="day-bar-c" style="width: 34%"></div>
                   <div class="ratio-seg f" id="day-bar-f" style="width: 33%"></div>
@@ -450,6 +463,7 @@
                     <span class="split-leg-lbl">Grasas</span>
                   </div>
                 </div>
+                <div id="top-contributors-wrap" class="top-contributors-wrap" hidden></div>
                 <p class="coach-note" id="coach-note">Busca una comida arriba o toca uno de los combos rápidos para calcular tu balance diario.</p>
                 <button type="button" class="coach-recipes-cta" id="coach-recipes-btn">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>
@@ -719,7 +733,7 @@
               <div class="panel-card native-only" id="ota-update-card">
                 <div class="panel-header">
                   <h3 class="panel-title">Actualizaciones automáticas</h3>
-                  <span class="panel-count tabular" id="ota-version-badge">v5.1.0</span>
+                  <span class="panel-count tabular" id="ota-version-badge">v6.0.0</span>
                 </div>
                 <p id="ota-status-text" style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
                   Las mejoras de diseño, alimentos, recetas y ejercicios se descargan automáticamente sin volver a instalar el APK.
@@ -848,6 +862,21 @@
           <!-- Workout hub (visible when no active workout is running) -->
           <div id="workout-hub-stage">
             <section class="workout-hero" id="workout-hero-board" aria-label="Resumen de entrenamiento y simetría"></section>
+
+            <section class="panel-card consistency-card" id="consistency-calendar-card" aria-labelledby="consistency-heading" style="margin-top: 18px;">
+              <div class="panel-header">
+                <div>
+                  <h3 class="panel-title" id="consistency-heading">Consistencia (últimos 28 días)</h3>
+                  <p class="consistency-sub" id="consistency-summary-text">Combina tus sesiones de fuerza y días de registro nutricional.</p>
+                </div>
+                <div class="consistency-legend" aria-hidden="true">
+                  <span><i class="cal-dot cal-dot-nut"></i>Dieta</span>
+                  <span><i class="cal-dot cal-dot-wk"></i>Entreno</span>
+                  <span><i class="cal-dot cal-dot-both"></i>Ambos</span>
+                </div>
+              </div>
+              <div class="consistency-grid tabular" id="consistency-calendar-grid"></div>
+            </section>
 
             <section class="panel-card" aria-labelledby="routines-heading" style="margin-top: 18px;">
               <div class="panel-header">
@@ -1029,6 +1058,7 @@
               </form>
 
               <div class="measurements-chart-box">
+                <div id="adaptive-tdee-box" class="adaptive-tdee-box"></div>
                 <div id="weight-trend-chart"></div>
                 <div class="measurements-history" id="measurements-history"></div>
               </div>
@@ -1039,7 +1069,7 @@
         <footer class="site-footer">
           <span>
             MacroVivo · Nutrición, Fuerza y Simetría
-            <span class="web-only"> · <a href="./download/MacroVivo-v5.1.0.apk" download="MacroVivo-v5.1.0.apk">Descargar app Android (.apk)</a></span>
+            <span class="web-only"> · <a href="./download/MacroVivo-v6.0.0.apk" download="MacroVivo-v6.0.0.apk">Descargar app Android (.apk)</a></span>
           </span>
           <span>
             Datos nutricionales referenciales de <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> y
@@ -1281,10 +1311,70 @@
         </button>
       </div>
       <div id="workout-summary-body"></div>
-      <div class="modal-actions" style="margin-top: 16px;">
-        <button type="button" class="btn-secondary" id="summary-open-symmetry-btn">Ver mi mapa muscular</button>
+      <div class="modal-actions" style="margin-top: 16px; flex-wrap: wrap;">
+        <button type="button" class="btn-secondary" id="summary-share-card-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          <span>Compartir tarjeta</span>
+        </button>
+        <button type="button" class="btn-secondary" id="summary-open-symmetry-btn">Ver mapa muscular</button>
         <button type="button" class="btn-primary" id="summary-done-btn">Listo</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Quick-Add Raw Macros (MacroFactor 3-tap flow) -->
+  <div class="modal-backdrop modal-backdrop-sheet-mobile" id="quick-macro-modal" role="dialog" aria-modal="true" aria-labelledby="quick-macro-title" hidden>
+    <div class="modal-card modal-card-sheet">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="modal-head sheet-head">
+        <div class="sheet-head-copy">
+          <h2 id="quick-macro-title">Macros rápidos</h2>
+          <p class="sheet-subtitle">Registra calorías o macros directos sin buscar alimento (ideal para comer fuera).</p>
+        </div>
+        <button type="button" class="icon-btn" id="quick-macro-close-btn" aria-label="Cerrar macros rápidos">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="quick-macro-form" class="sheet-form">
+        <div class="sheet-body">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="qm-name">Descripción (opcional)</label>
+              <input type="text" id="qm-name" class="field-input" maxlength="80" placeholder="Ej: Almuerzo menú ejecutivo, batido post entreno" />
+            </div>
+            <div class="form-field">
+              <label for="qm-kcal">Calorías (kcal)</label>
+              <input type="number" id="qm-kcal" class="field-input tabular" min="0" max="5000" step="1" placeholder="Auto desde macros" />
+            </div>
+            <div class="form-field">
+              <label for="qm-meal">Comida</label>
+              <select id="qm-meal" class="field-input">
+                <option value="desayuno">Desayuno</option>
+                <option value="almuerzo" selected>Almuerzo</option>
+                <option value="cena">Cena</option>
+                <option value="snack">Snacks</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="qm-p">Proteína (g)</label>
+              <input type="number" id="qm-p" class="field-input tabular" min="0" max="400" step="0.5" placeholder="0" />
+            </div>
+            <div class="form-field">
+              <label for="qm-c">Carbohidratos (g)</label>
+              <input type="number" id="qm-c" class="field-input tabular" min="0" max="600" step="0.5" placeholder="0" />
+            </div>
+            <div class="form-field">
+              <label for="qm-f">Grasas (g)</label>
+              <input type="number" id="qm-f" class="field-input tabular" min="0" max="300" step="0.5" placeholder="0" />
+            </div>
+          </div>
+          <p class="qm-live-preview tabular" id="qm-live-preview">Total estimado: 0 kcal</p>
+        </div>
+        <div class="modal-actions sheet-foot">
+          <button type="button" class="btn-secondary" id="qm-cancel-btn">Cancelar</button>
+          <button type="submit" class="btn-primary">Agregar al diario</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1294,6 +1384,6 @@
     <button type="button" class="toast-action" id="toast-action" hidden></button>
   </div>
 
-  <script type="module" src="./js/app.js?v=5.1.0"></script>
+  <script type="module" src="./js/app.js?v=6.0.0"></script>
 </body>
 </html>

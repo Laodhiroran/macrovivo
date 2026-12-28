@@ -9,6 +9,10 @@ import {
   loadMeasurements,
   saveAthleteProfile,
   loadAthleteProfile,
+  saveFastingState,
+  loadFastingState,
+  saveExerciseNotes,
+  loadExerciseNotes,
   exportBackupData,
   importBackupData
 } from '../js/storage.js';
@@ -43,20 +47,24 @@ test('renderBodyMapSvg includes all 12 clickable muscle groups in rank and volum
   assert.match(svgVol, /bm-vol-2/);
 });
 
-test('storage v5 export/import backup preserves workouts, measurements, and athlete profile', () => {
+test('storage v6 export/import backup preserves workouts, measurements, fasting, notes, and athlete profile', () => {
   const prevStorage = globalThis.localStorage;
   globalThis.localStorage = createMemoryStorage();
   try {
     saveWorkouts([{ id: 'w1', dateKey: '2026-12-25', name: 'Empuje', exercises: [] }]);
     saveMeasurements([{ id: 'm1', dateKey: '2026-12-25', weightKg: 74.5, waistCm: 80 }]);
     saveAthleteProfile({ sex: 'female', bodyweightKg: 62, unit: 'lb' });
+    saveFastingState({ protocolId: '18:6', activeSession: null, history: [{ completed: true }] });
+    saveExerciseNotes({ 'press-banca-barra': 'Agarre medio, pausa 1s' });
 
     const json = exportBackupData();
     const parsed = JSON.parse(json);
-    assert.equal(parsed.version, 5);
+    assert.equal(parsed.version, 6);
     assert.equal(parsed.workouts.length, 1);
     assert.equal(parsed.measurements.length, 1);
     assert.equal(parsed.athleteProfile.unit, 'lb');
+    assert.equal(parsed.fasting.protocolId, '18:6');
+    assert.equal(parsed.exerciseNotes['press-banca-barra'], 'Agarre medio, pausa 1s');
 
     globalThis.localStorage.clear();
     assert.equal(loadWorkouts().length, 0);
@@ -65,6 +73,8 @@ test('storage v5 export/import backup preserves workouts, measurements, and athl
     assert.equal(loadWorkouts().length, 1);
     assert.equal(loadMeasurements()[0].weightKg, 74.5);
     assert.equal(loadAthleteProfile().sex, 'female');
+    assert.equal(loadFastingState().protocolId, '18:6');
+    assert.equal(loadExerciseNotes()['press-banca-barra'], 'Agarre medio, pausa 1s');
   } finally {
     globalThis.localStorage = prevStorage;
   }

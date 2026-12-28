@@ -1,10 +1,10 @@
 {
-  "version": "5.1.0",
+  "version": "6.0.0",
   "minNativeVersionCode": 410,
   "bundleUrl": "https://laodhiroran.github.io/macrovivo/ota/bundle.zip",
-  "apkUrl": "https://laodhiroran.github.io/macrovivo/download/MacroVivo-v5.1.0.apk",
-  "sha256": "eb95603abfd3c01b444ac6fe4cddbea2862708c46dea0e1cdf8d927ee385cf0d",
-  "size": 467910,
-  "releasedAt": "2026-12-26T15:30:13.623Z",
-  "notes": "MacroVivo v5.1.0: Corrige el bug visual del menú de opciones en Android (tema nativo + nuevo selector bottom-sheet con guía RPE) y rediseña el creador de rutinas con selección múltiple, chips musculares, controles táctiles de series/reps, descanso configurable, reordenamiento y edición de rutinas."
+  "apkUrl": "https://laodhiroran.github.io/macrovivo/download/MacroVivo-v6.0.0.apk",
+  "sha256": "88138f97d46493dcc2f23ff1fecd48a4431b91a9e9c6bc5447f85b9a5b315f41",
+  "size": 486454,
+  "releasedAt": "2026-12-28T13:45:42.634Z",
+  "notes": "MacroVivo v6.0.0: Inspirado en los líderes de Google Play. Incluye Coach metabólico adaptativo (TDEE real + tendencia EMA de peso), Ayuno intermitente (12:12 a 20:4 con fases metabólicas), Macros rápidos, Calidad nutricional diaria (0-100) y fuentes principales de proteína, Calendario de consistencia 28 días, series de calentamiento automáticas (W), superseries (A/B/C), notas persistentes por ejercicio, gráfica histórica de 1RM y tarjetas PNG compartibles."
 }

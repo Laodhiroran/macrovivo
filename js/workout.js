@@ -389,3 +389,51 @@ export function estimateWorkoutCalories(workout, bodyweightKg = 75) {
   // ~4.8 kcal/min para 75kg en entrenamiento de hipertrofia/fuerza
   return Math.round(mins * 4.8 * (bw / 75));
 }
+
+export const SUPERSET_GROUPS = ['A', 'B', 'C'];
+
+export function cycleSupersetGroup(current) {
+  if (!current) return SUPERSET_GROUPS[0];
+  const idx = SUPERSET_GROUPS.indexOf(String(current).toUpperCase());
+  if (idx < 0 || idx === SUPERSET_GROUPS.length - 1) return null;
+  return SUPERSET_GROUPS[idx + 1];
+}
+
+/**
+ * Generates calibrated ramp-up warm-up sets (type='warmup') based on working weight
+ * (inspired by Hevy Pro Warm-up Calculator). Warm-up sets are excluded from PRs & effective volume.
+ */
+export function generateWarmupSets(workingWeightKg, { unit = 'kg', isBodyweight = false } = {}) {
+  const workKg = clampWeightKg(workingWeightKg);
+  if (isBodyweight || workKg <= 0) {
+    return [{ weightKg: 0, reps: 6, type: 'warmup', rpe: '', done: false }];
+  }
+
+  const stepKg = unit === 'lb' ? lbToKg(5) : 2.5;
+  const roundToStep = kg => Math.max(0, Math.round(kg / stepKg) * stepKg);
+
+  if (workKg < 20) {
+    const w1 = roundToStep(workKg * 0.5);
+    return [{ weightKg: Math.round(w1 * 10) / 10, reps: 8, type: 'warmup', rpe: '', done: false }];
+  }
+
+  const rawScheme = [
+    { pct: 0.5, reps: 8 },
+    { pct: 0.7, reps: 5 },
+    { pct: 0.85, reps: 2 }
+  ];
+
+  const out = [];
+  let prevKg = -1;
+  for (const step of rawScheme) {
+    let w = roundToStep(workKg * step.pct);
+    if (w >= workKg) w = Math.max(0, roundToStep(workKg - stepKg));
+    w = Math.round(w * 10) / 10;
+    if (w !== prevKg) {
+      out.push({ weightKg: w, reps: step.reps, type: 'warmup', rpe: '', done: false });
+      prevKg = w;
+    }
+  }
+  return out.length > 0 ? out : [{ weightKg: Math.round(roundToStep(workKg * 0.5) * 10) / 10, reps: 8, type: 'warmup', rpe: '', done: false }];
+}
+

@@ -13,7 +13,9 @@ import {
   suggestProgressiveOverload,
   detectWorkoutPRs,
   computeWorkoutStreak,
-  estimateWorkoutCalories
+  estimateWorkoutCalories,
+  generateWarmupSets,
+  cycleSupersetGroup
 } from '../js/workout.js';
 
 test('kg/lb unit conversions and numeric sanitizers clamp negative/absurd values cleanly', () => {
@@ -138,4 +140,23 @@ test('computeWorkoutStreak allows up to 2 consecutive rest days (Symmetry rule)'
 
   const kcal = estimateWorkoutCalories({ durationMin: 50, exercises: workouts[0].exercises }, 75);
   assert.ok(kcal >= 120 && kcal <= 600);
+});
+
+test('generateWarmupSets creates calibrated ramp-up sets and cycleSupersetGroup cycles A/B/C/null', () => {
+  const ramp = generateWarmupSets(100, { unit: 'kg' });
+  assert.equal(ramp.length, 3);
+  assert.ok(ramp.every(s => s.type === 'warmup' && s.done === false));
+  assert.equal(ramp[0].weightKg, 50);
+  assert.equal(ramp[1].weightKg, 70);
+  assert.equal(ramp[2].weightKg, 85);
+  assert.ok(ramp[0].reps > ramp[2].reps);
+
+  const bwRamp = generateWarmupSets(0, { isBodyweight: true });
+  assert.equal(bwRamp.length, 1);
+  assert.equal(bwRamp[0].type, 'warmup');
+
+  assert.equal(cycleSupersetGroup(null), 'A');
+  assert.equal(cycleSupersetGroup('A'), 'B');
+  assert.equal(cycleSupersetGroup('B'), 'C');
+  assert.equal(cycleSupersetGroup('C'), null);
 });

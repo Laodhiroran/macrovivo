@@ -37,6 +37,9 @@ import {
   saveShoppingList,
   loadAthleteProfile,
   saveAthleteProfile,
+  loadFastingState,
+  saveFastingState,
+  loadExerciseNotes,
   exportBackupData,
   importBackupData
 } from './storage.js';
@@ -66,6 +69,16 @@ import {
 } from './shopping.js';
 import { createWorkoutController } from './workout-ui.js';
 import { initNativeSelectSheets } from './select-sheet.js';
+import {
+  computeDailyNutritionScore,
+  getTopNutrientContributors
+} from './analytics.js';
+import {
+  FASTING_PROTOCOLS,
+  getProtocolById,
+  getFastingProgress,
+  computeFastingStreak
+} from './fasting.js';
 import {
   APP_VERSION,
   evaluateOtaManifest,
@@ -114,6 +127,8 @@ const state = {
   measurements: loadMeasurements(),
   shoppingList: loadShoppingList(),
   athleteProfile: loadAthleteProfile(),
+  fasting: loadFastingState(),
+  exerciseNotes: loadExerciseNotes(),
 
   recipeMode: 'remaining',
   recipeMealFilter: 'all',
@@ -1030,9 +1045,164 @@ function renderSevenDayTrend() {
   `;
 }
 
+let fastingTickTimer = null;
+
+function ensureFastingClockLoop() {
+  if (fastingTickTimer) {
+    clearInterval(fastingTickTimer);
+    fastingTickTimer = null;
+  }
+  if (!state.fasting?.activeSession) return;
+  fastingTickTimer = setInterval(() => {
+    if (!state.fasting?.activeSession) {
+      clearInterval(fastingTickTimer);
+      fastingTickTimer = null;
+      return;
+    }
+    if (state.view === 'calc') updateFastingLiveDom();
+  }, 1000);
+}
+
+function updateFastingLiveDom() {
+  const session = state.fasting?.activeSession;
+  if (!session) return;
+  const prog = getFastingProgress(session, Date.now());
+  const elapsedEl = $('fasting-elapsed-val');
+  const remEl = $('fasting-rem-val');
+  const pctEl = $('fasting-pct-val');
+  const stageEl = $('fasting-stage-label');
+  const stageDetailEl = $('fasting-stage-detail');
+  const ringEl = $('fasting-ring-arc');
+  if (elapsedEl) elapsedEl.textContent = prog.elapsedLabel;
+  if (remEl) remEl.textContent = prog.completed ? 'Meta cumplida' : `Faltan ${prog.remainingLabel}`;
+  if (pctEl) pctEl.textContent = `${prog.pct}%`;
+  if (stageEl) stageEl.textContent = prog.stage.label;
+  if (stageDetailEl) stageDetailEl.textContent = prog.stage.detail;
+  if (ringEl) {
+    const circ = 2 * Math.PI * 36;
+    ringEl.style.strokeDashoffset = String(circ * (1 - prog.pct / 100));
+  }
+}
+
+function renderFastingWidget() {
+  const body = $('fasting-widget-body');
+  const badge = $('fasting-streak-badge');
+  if (!body) return;
+
+  const fasting = state.fasting || { protocolId: '16:8', activeSession: null, history: [] };
+  const streak = computeFastingStreak(fasting.history);
+  const completedTotal = (fasting.history || []).filter(h => h.completed).length;
+  if (badge) {
+    badge.textContent = streak > 1
+      ? `Racha ${streak} · ${completedTotal} total`
+      : `${completedTotal} ${completedTotal === 1 ? 'completado' : 'completados'}`;
+  }
+
+  const proto = getProtocolById(fasting.protocolId);
+  const active = fasting.activeSession;
+  const prog = getFastingProgress(active, Date.now());
+  const circ = 2 * Math.PI * 36;
+  const dashOffset = active ? circ * (1 - prog.pct / 100) : circ;
+
+  body.innerHTML = `
+    <div class="fasting-proto-rail" role="group" aria-label="Protocolos de ayuno intermitente">
+      ${FASTING_PROTOCOLS.map(p => `
+        <button type="button" class="fasting-proto-chip${p.id === proto.id ? ' is-active' : ''}" data-fast-proto="${p.id}" aria-pressed="${p.id === proto.id}"${active ? ' disabled' : ''}>${p.label}</button>
+      `).join('')}
+    </div>
+
+    <div class="fasting-main-row">
+      <div class="fasting-ring-box" aria-hidden="true">
+        <svg viewBox="0 0 88 88" width="84" height="84">
+          <circle cx="44" cy="44" r="36" fill="none" stroke="var(--surface-muted)" stroke-width="7"></circle>
+          <circle id="fasting-ring-arc" cx="44" cy="44" r="36" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"
+            stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}" transform="rotate(-90 44 44)"></circle>
+        </svg>
+        <span class="fasting-ring-pct tabular" id="fasting-pct-val">${active ? `${prog.pct}%` : `${proto.fastHours}h`}</span>
+      </div>
+
+      <div class="fasting-copy">
+        ${active ? `
+          <div class="fasting-clock tabular" id="fasting-elapsed-val">${prog.elapsedLabel}</div>
+          <div class="fasting-rem tabular" id="fasting-rem-val">${prog.completed ? 'Meta cumplida' : `Faltan ${prog.remainingLabel}`}</div>
+          <div class="fasting-stage-pill" id="fasting-stage-label">${escapeHtml(prog.stage.label)}</div>
+          <p class="fasting-stage-detail" id="fasting-stage-detail">${escapeHtml(prog.stage.detail)}</p>
+        ` : `
+          <div class="fasting-idle-title">Plan ${escapeHtml(proto.label)} (${proto.fastHours}h ayuno / ${proto.eatHours}h comida)</div>
+          <p class="fasting-stage-detail">${escapeHtml(proto.summary)}. Inicia el contador tras tu última comida.</p>
+        `}
+      </div>
+    </div>
+
+    <div class="fasting-actions">
+      ${active ? `
+        <button type="button" class="btn-secondary btn-compact" id="fasting-finish-btn">Finalizar ayuno</button>
+      ` : `
+        <button type="button" class="btn-primary btn-compact" id="fasting-start-btn">Iniciar ayuno ${escapeHtml(proto.label)}</button>
+      `}
+    </div>
+  `;
+
+  ensureFastingClockLoop();
+}
+
+function openQuickMacroModal() {
+  closeMobileDrawer(false);
+  closeSearchDropdown();
+  $('qm-name').value = '';
+  $('qm-kcal').value = '';
+  $('qm-p').value = '';
+  $('qm-c').value = '';
+  $('qm-f').value = '';
+  const mealSel = $('qm-meal');
+  if (mealSel) mealSel.value = state.targetMeal || getDefaultMealForHour();
+  updateQuickMacroPreview();
+  $('quick-macro-modal').hidden = false;
+  syncOverlayScrollLock();
+  if (window.matchMedia?.('(pointer: fine)').matches) $('qm-p')?.focus();
+}
+
+function closeQuickMacroModal(restoreFocus = false) {
+  const modal = $('quick-macro-modal');
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  syncOverlayScrollLock();
+  if (restoreFocus) $('open-quick-macro-btn')?.focus();
+}
+
+function updateQuickMacroPreview() {
+  const p = Math.max(0, Math.min(400, Number($('qm-p')?.value) || 0));
+  const c = Math.max(0, Math.min(600, Number($('qm-c')?.value) || 0));
+  const f = Math.max(0, Math.min(300, Number($('qm-f')?.value) || 0));
+  const rawKcal = Number($('qm-kcal')?.value);
+  const autoKcal = Math.round(p * 4 + c * 4 + f * 9);
+  const finalKcal = Number.isFinite(rawKcal) && rawKcal > 0 ? Math.min(5000, Math.round(rawKcal)) : autoKcal;
+  const el = $('qm-live-preview');
+  if (el) {
+    el.textContent = `Total a registrar: ${fmtNum(finalKcal)} kcal · P ${fmtGrams(p)}g · C ${fmtGrams(c)}g · G ${fmtGrams(f)}g`;
+  }
+}
+
 function renderBalanceAndCoach(totals) {
   const entries = getDayEntries();
   $('total-entries-badge').textContent = `${entries.length} ${entries.length === 1 ? 'alimento' : 'alimentos'}`;
+
+  const waterMl = Number(state.water[state.dateKey]) || 0;
+  const scoreRes = computeDailyNutritionScore({ totals, goals: state.goals, waterMl });
+  const scoreWrap = $('daily-score-wrap');
+  if (scoreWrap) {
+    scoreWrap.innerHTML = `
+      <div class="daily-score-row tabular">
+        <div class="daily-score-badge score-grade-${scoreRes.score >= 85 ? 'high' : scoreRes.score >= 55 ? 'mid' : 'low'}">
+          <strong>${scoreRes.score}</strong><span>/100</span>
+        </div>
+        <div class="daily-score-meta">
+          <span class="daily-score-grade">${escapeHtml(scoreRes.grade)}</span>
+          <span class="daily-score-sub">Kcal ${scoreRes.breakdown.kcalPts}/35 · Prot ${scoreRes.breakdown.proteinPts}/35 · Fibra ${scoreRes.breakdown.fiberPts}/15 · Agua ${scoreRes.breakdown.waterPts}/15</span>
+        </div>
+      </div>
+    `;
+  }
 
   const macroKcal = totals.p * 4 + totals.c * 4 + totals.f * 9;
   const pctP = macroKcal > 0 ? Math.round((totals.p * 4 / macroKcal) * 100) : 0;
@@ -1046,6 +1216,28 @@ function renderBalanceAndCoach(totals) {
   $('day-pct-p').textContent = `${pctP}%`;
   $('day-pct-c').textContent = `${pctC}%`;
   $('day-pct-f').textContent = `${pctF}%`;
+
+  const topWrap = $('top-contributors-wrap');
+  if (topWrap) {
+    const topProt = getTopNutrientContributors(entries, 'p', 3);
+    if (topProt.length > 0) {
+      topWrap.hidden = false;
+      topWrap.innerHTML = `
+        <div class="top-contrib-head">Principales fuentes de proteína hoy</div>
+        <div class="top-contrib-list tabular">
+          ${topProt.map(item => `
+            <div class="top-contrib-row">
+              <span class="top-contrib-name">${escapeHtml(item.name)}</span>
+              <span class="top-contrib-val">${fmtGrams(item.value)} g (${item.sharePct}%)</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } else {
+      topWrap.hidden = true;
+      topWrap.innerHTML = '';
+    }
+  }
 
   const noteEl = $('coach-note');
   const g = state.goals;
@@ -1067,6 +1259,7 @@ function renderDayWorkspace() {
   renderMealCards();
   workoutUi?.renderDiaryTrainingCard();
   renderWaterWidget();
+  renderFastingWidget();
   renderSevenDayTrend();
   renderBalanceAndCoach(totals);
 }
@@ -2220,6 +2413,10 @@ function init() {
     triggerHaptic,
     switchView,
     onAthleteProfileUpdated: syncGoalsForm,
+    onGoalsUpdated: () => {
+      syncGoalsForm();
+      renderDayWorkspace();
+    },
     syncOverlayScrollLock,
     closeMobileDrawer
   });
@@ -2268,6 +2465,11 @@ function init() {
     }
     if (workoutUi?.closeOpenModalIfAny()) {
       e.preventDefault();
+      return;
+    }
+    if (!$('quick-macro-modal').hidden) {
+      e.preventDefault();
+      closeQuickMacroModal(true);
       return;
     }
     if (!$('batch-modal').hidden) {
@@ -2485,6 +2687,102 @@ function init() {
 
   $('copy-summary-btn').addEventListener('click', copyDaySummary);
   $('duplicate-yesterday-btn').addEventListener('click', duplicateYesterday);
+
+  // Quick-Add Raw Macros modal (MacroFactor 3-tap flow)
+  $('open-quick-macro-btn')?.addEventListener('click', openQuickMacroModal);
+  $('quick-macro-close-btn')?.addEventListener('click', () => closeQuickMacroModal(true));
+  $('qm-cancel-btn')?.addEventListener('click', () => closeQuickMacroModal(true));
+  $('quick-macro-modal')?.addEventListener('click', e => {
+    if (e.target === $('quick-macro-modal')) closeQuickMacroModal(true);
+  });
+  ['qm-kcal', 'qm-p', 'qm-c', 'qm-f'].forEach(id => {
+    $(id)?.addEventListener('input', updateQuickMacroPreview);
+  });
+  $('quick-macro-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const p = Math.max(0, Math.min(400, round1(Number($('qm-p').value) || 0)));
+    const c = Math.max(0, Math.min(600, round1(Number($('qm-c').value) || 0)));
+    const f = Math.max(0, Math.min(300, round1(Number($('qm-f').value) || 0)));
+    const rawKcal = Number($('qm-kcal').value);
+    const autoKcal = Math.round(p * 4 + c * 4 + f * 9);
+    const kcal = Number.isFinite(rawKcal) && rawKcal > 0 ? Math.min(5000, Math.round(rawKcal)) : autoKcal;
+    if (kcal <= 0 && p <= 0 && c <= 0 && f <= 0) {
+      showToast('Ingresa al menos calorías o un macronutriente');
+      return;
+    }
+    const meal = $('qm-meal')?.value || state.targetMeal || getDefaultMealForHour();
+    const label = $('qm-name').value.trim().slice(0, 80) || 'Registro rápido de macros';
+    const quickFood = {
+      id: `quick-${Date.now()}`,
+      name: label,
+      cat: 'platos',
+      kcal,
+      p,
+      c,
+      f,
+      fiber: 0,
+      sugar: 0,
+      liquid: false,
+      source: 'quick',
+      units: []
+    };
+    addEntryToDay(quickFood, 100, meal);
+    closeQuickMacroModal(false);
+    showToast(`Agregado a ${MEAL_META[meal].label}: ${label} (${kcal} kcal)`);
+  });
+
+  // Intermittent Fasting widget interactions (YAZIO-style)
+  $('fasting-widget')?.addEventListener('click', e => {
+    const protoBtn = e.target.closest('[data-fast-proto]');
+    if (protoBtn) {
+      if (state.fasting?.activeSession) return;
+      state.fasting = { ...state.fasting, protocolId: protoBtn.dataset.fastProto };
+      saveFastingState(state.fasting);
+      renderFastingWidget();
+      triggerHaptic(8);
+      return;
+    }
+    if (e.target.closest('#fasting-start-btn')) {
+      const proto = getProtocolById(state.fasting?.protocolId);
+      state.fasting = {
+        ...state.fasting,
+        activeSession: {
+          startedAt: Date.now(),
+          targetHours: proto.fastHours,
+          protocolId: proto.id
+        }
+      };
+      saveFastingState(state.fasting);
+      renderFastingWidget();
+      triggerHaptic(12);
+      showToast(`Ayuno ${proto.label} iniciado`);
+      return;
+    }
+    if (e.target.closest('#fasting-finish-btn')) {
+      const active = state.fasting?.activeSession;
+      if (!active) return;
+      const prog = getFastingProgress(active, Date.now());
+      const entry = {
+        startedAt: active.startedAt,
+        endedAt: Date.now(),
+        protocolId: active.protocolId,
+        targetHours: active.targetHours,
+        elapsedHours: Math.round(prog.elapsedHours * 10) / 10,
+        completed: prog.completed
+      };
+      state.fasting = {
+        ...state.fasting,
+        activeSession: null,
+        history: [entry, ...(state.fasting.history || [])].slice(0, 60)
+      };
+      saveFastingState(state.fasting);
+      renderFastingWidget();
+      triggerHaptic(14);
+      showToast(prog.completed
+        ? `Ayuno ${active.protocolId} completado (${entry.elapsedHours} h)`
+        : `Ayuno finalizado tras ${entry.elapsedHours} h`);
+    }
+  });
   $('clear-day-btn').addEventListener('click', () => {
     const targetDate = state.dateKey;
     const prevEntries = [...getDayEntries(targetDate)];
@@ -2796,6 +3094,10 @@ function initCapacitorNative() {
       return;
     }
     if (workoutUi?.closeOpenModalIfAny()) {
+      return;
+    }
+    if (!$('quick-macro-modal').hidden) {
+      closeQuickMacroModal(false);
       return;
     }
     if (!$('batch-modal').hidden) {
